@@ -243,7 +243,7 @@ function MenuHero({
                             {clinic.name}
                         </p>
                         <p className="menu-heading text-sage-ink">
-                            {clinic.descriptor}
+                            {branches.map((b) => b.name).join(' · ')}
                         </p>
                     </div>
 
@@ -298,10 +298,10 @@ function MenuHero({
                                                     {t.name}
                                                 </span>
                                                 <span
-                                                    className="leader hidden sm:block"
+                                                    className="leader"
                                                     style={stagger(i)}
                                                 />
-                                                <span className="ml-auto shrink-0 text-sm font-medium text-hunter tabular-nums sm:ml-0">
+                                                <span className="shrink-0 text-sm font-medium text-hunter tabular-nums">
                                                     {priceOf(t)}
                                                 </span>
                                             </span>
@@ -373,7 +373,7 @@ function BookingLine({
     onBook: () => void;
 }) {
     return (
-        <div className="mt-5" aria-live="polite">
+        <div className="mt-5" aria-live="polite" data-book-line>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
                 <p className="text-sm text-sage-ink">
                     Next open for{' '}
@@ -506,6 +506,12 @@ function Courses({
                         </Link>
                     </div>
 
+                    {courses[0]?.image && (
+                        <div className="plate mt-6 aspect-[16/10] lg:hidden">
+                            <img src={courses[0].image} alt="" loading="lazy" />
+                        </div>
+                    )}
+
                     <div className="mt-4 grid gap-x-12 sm:grid-cols-2">
                         {courses.map((course) => (
                             <div
@@ -517,7 +523,7 @@ function Courses({
                                 <h3 className="menu-heading text-sage-ink">
                                     {course.name}
                                 </h3>
-                                <ul className="mt-3 space-y-2.5">
+                                <ul className="mt-3 space-y-2.5 max-lg:[&>li:nth-child(n+3)]:hidden">
                                     {course.lines.slice(0, 4).map((t) => (
                                         <li key={t.id}>
                                             <Link
@@ -538,10 +544,14 @@ function Courses({
                                         </li>
                                     ))}
                                 </ul>
-                                {course.lines.length > 4 && (
+                                {course.lines.length > 2 && (
                                     <Link
                                         href={`${treatmentRoutes.index().url}#${course.slug}`}
-                                        className="menu-link mt-3 inline-block text-sage-ink"
+                                        className={cn(
+                                            'menu-link mt-3 inline-block text-sage-ink',
+                                            course.lines.length <= 4 &&
+                                                'lg:hidden',
+                                        )}
                                     >
                                         See all {course.lines.length}
                                     </Link>

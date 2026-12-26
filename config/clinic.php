@@ -17,7 +17,7 @@ return [
 
     'name' => env('CLINIC_NAME', 'Aesthetic Clinic'),
     'short_name' => env('CLINIC_SHORT_NAME', 'Aesthetic Clinic'),
-    'tagline' => env('CLINIC_TAGLINE', 'Skin, quietly perfected.'),
+    'tagline' => env('CLINIC_TAGLINE', 'Skin care, unhurried.'),
     'descriptor' => env('CLINIC_DESCRIPTOR', 'Skin · Laser · Body'),
 
     /*

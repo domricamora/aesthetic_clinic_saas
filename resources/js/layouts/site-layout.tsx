@@ -1,7 +1,7 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Menu, Phone, X } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { ChatWidget } from '@/components/site/chat-widget';
 import { SOCIAL_LABELS, SocialIcon } from '@/components/site/social-icon';
 import Wordmark from '@/components/site/wordmark';
@@ -34,11 +34,13 @@ const nav = [
 ];
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
-    const { clinic, flash, hasMembership } = usePage<{
+    const page = usePage<{
         flash?: { success?: string | null };
-    }>().props;
+    }>();
+    const { clinic, flash, hasMembership } = page.props;
     const [open, setOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
+    const [barAway, setBarAway] = useState(false);
     const tel = `tel:${clinic.contact.phone.replace(/[^0-9+]/g, '')}`;
     const current = typeof window === 'undefined' ? '' : window.location.href;
 
@@ -57,6 +59,27 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
 
         return () => window.removeEventListener('scroll', onScroll);
     }, []);
+
+    // A page with its own booking line (home) keeps the phone bar away until that line has scrolled past.
+    useLayoutEffect(() => {
+        const line = document.querySelector('[data-book-line]');
+
+        if (!line) {
+            setBarAway(false);
+
+            return;
+        }
+
+        setBarAway(line.getBoundingClientRect().bottom > 0);
+        // The root reaches far below the screen, so "intersecting" means "not yet scrolled past", even after a jump.
+        const watch = new IntersectionObserver(
+            ([entry]) => setBarAway(entry.isIntersecting),
+            { rootMargin: '0px 0px 100000px 0px' },
+        );
+        watch.observe(line);
+
+        return () => watch.disconnect();
+    }, [page.url]);
 
     return (
         <div className="site theme-light min-h-dvh bg-eggshell text-ink">
@@ -204,7 +227,13 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
             <ChatWidget />
 
             {/* Phones keep booking one tap away. */}
-            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-sand/70 bg-eggshell/95 p-3 backdrop-blur sm:hidden">
+            <div
+                inert={barAway}
+                className={cn(
+                    'fixed inset-x-0 bottom-0 z-30 border-t border-sand/70 bg-eggshell/95 p-3 backdrop-blur transition-transform duration-200 ease-out motion-reduce:transition-none sm:hidden',
+                    barAway && 'translate-y-full',
+                )}
+            >
                 <div className="flex gap-2">
                     <a
                         href={tel}
@@ -340,10 +369,9 @@ function SiteFooter() {
                 ))}
 
                 <div className="lg:col-span-4">
-                    <h3 className="menu-heading text-sand">Letters</h3>
-                    <p className="mt-5 max-w-sm font-display text-2xl leading-snug">
+                    <h3 className="max-w-sm font-display text-2xl leading-snug">
                         Offers and skin notes, about once a month.
-                    </p>
+                    </h3>
                     <Newsletter />
                 </div>
             </div>

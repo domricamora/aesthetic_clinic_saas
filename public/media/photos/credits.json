@@ -265,26 +265,26 @@
     },
     "site/doctor-1": {
         "file": "site/doctor-1.jpg",
-        "photographer": "TRAN NHU TUAN",
-        "profile": "https://unsplash.com/@kooldark",
-        "source": "https://unsplash.com/photos/a-woman-in-a-business-suit-posing-for-a-picture-x7ksVaD2_VI",
-        "alt": "Woman in a navy blazer, studio portrait",
-        "license": "Unsplash License"
+        "photographer": "Tima Miroshnichenko",
+        "profile": "https://www.pexels.com/@tima-miroshnichenko/",
+        "source": "https://www.pexels.com/photo/a-woman-sitting-at-the-table-8376281/",
+        "alt": "Woman in a white coat at a desk beside a window",
+        "license": "Pexels License"
     },
     "site/doctor-2": {
         "file": "site/doctor-2.jpg",
-        "photographer": "Azamat Zhanisov",
-        "profile": "https://unsplash.com/@bonteque",
-        "source": "https://unsplash.com/photos/a-woman-in-a-brown-shirt-is-looking-at-the-camera-KqdZqmZYUS0",
-        "alt": "Woman in a tan blazer, studio portrait",
-        "license": "Unsplash License"
+        "photographer": "Cedric Fauntleroy",
+        "profile": "https://www.pexels.com/@cedric-fauntleroy/",
+        "source": "https://www.pexels.com/photo/a-portrait-of-a-woman-in-scrub-suit-4270366/",
+        "alt": "Woman in grey-blue scrubs in a clinic",
+        "license": "Pexels License"
     },
     "site/doctor-3": {
         "file": "site/doctor-3.jpg",
-        "photographer": "Let hho",
-        "profile": "https://unsplash.com/@let_hho",
-        "source": "https://unsplash.com/photos/a-man-in-a-suit-poses-confidently-cZPouvekO-I",
-        "alt": "Man in a navy suit with arms crossed, studio portrait",
+        "photographer": "Russell Barrientos",
+        "profile": "https://unsplash.com/@janruzel",
+        "source": "https://unsplash.com/photos/a-man-standing-in-front-of-a-window-with-his-hands-in-his-pockets-_xafs4FqUlo",
+        "alt": "Man in a grey shirt and glasses beside a window",
         "license": "Unsplash License"
     },
     "site/facial": {
