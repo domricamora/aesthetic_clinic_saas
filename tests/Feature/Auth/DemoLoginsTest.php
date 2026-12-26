@@ -6,17 +6,21 @@ use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    // A server opts in with CLINIC_DEMO_PASSWORD; nothing ships with a password.
+    config(['clinic.demo' => true, 'clinic.demo_password' => 'try-the-demo-1']);
     $this->seed(DatabaseSeeder::class);
 });
 
-test('the sign-in page lists the demo logins only on a demo install', function () {
-    config(['clinic.demo' => true]);
+test('the sign-in page lists the demo logins only on a demo install that opted in', function () {
     $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
         ->has('demoLogins', 2)
         ->where('demoLogins.0.email', 'owner@aestheticclinic.test')
         ->where('demoLogins.0.password', config('clinic.demo_password')));
 
     config(['clinic.demo' => false]);
+    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->has('demoLogins', 0));
+
+    config(['clinic.demo' => true, 'clinic.demo_password' => null]);
     $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->has('demoLogins', 0));
 });
 

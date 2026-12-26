@@ -31,9 +31,21 @@ class ProtectDemoLogins
         'admin.accounts.update',
     ];
 
+    /** On only for a demo install whose server set CLINIC_DEMO_PASSWORD. */
+    public static function enabled(): bool
+    {
+        return config('clinic.demo') && filled(config('clinic.demo_password'));
+    }
+
+    /** @return list<string> */
+    public static function emails(): array
+    {
+        return array_column(config('clinic.demo_logins'), 'email');
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
-        if (! config('clinic.demo') || $request->isMethodSafe()) {
+        if (! self::enabled() || $request->isMethodSafe()) {
             return $next($request);
         }
 
@@ -44,7 +56,7 @@ class ProtectDemoLogins
             default => null,
         };
 
-        if ($target instanceof User && in_array($target->email, array_column(config('clinic.demo_logins'), 'email'), true)) {
+        if ($target instanceof User && in_array($target->email, self::emails(), true)) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'Demo accounts keep their sign-in details, so every visitor can use them.']);
 
             return back();

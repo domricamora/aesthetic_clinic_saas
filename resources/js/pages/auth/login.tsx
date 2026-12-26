@@ -47,12 +47,12 @@ export default function Login({
                             >
                                 <div className="min-w-0 text-sm">
                                     <p className="font-medium">{login.role}</p>
-                                    <p className="break-all text-muted-foreground">
-                                        <span className="select-all">
-                                            {login.email}
-                                        </span>
-                                        {' · password '}
-                                        <span className="font-mono select-all">
+                                    <p className="break-all text-muted-foreground select-all">
+                                        {login.email}
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        Password{' '}
+                                        <span className="font-mono text-foreground select-all">
                                             {login.password}
                                         </span>
                                     </p>

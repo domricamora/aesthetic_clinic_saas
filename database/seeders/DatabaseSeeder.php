@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Http\Middleware\ProtectDemoLogins;
 use App\Models\Branch;
 use App\Models\Organization;
 use App\Models\User;
@@ -65,7 +66,7 @@ class DatabaseSeeder extends Seeder
             ] + ($user->exists ? [] : ['password' => app()->environment('local') ? 'password' : Str::random(32)]))->save();
 
             // A demo install lists these logins on the sign-in page, so their password is public.
-            if ($demo && in_array($email, array_column(config('clinic.demo_logins'), 'email'), true)) {
+            if (ProtectDemoLogins::enabled() && in_array($email, ProtectDemoLogins::emails(), true)) {
                 $user->forceFill(['password' => config('clinic.demo_password')])->save();
             }
             $user->syncRoles($role);

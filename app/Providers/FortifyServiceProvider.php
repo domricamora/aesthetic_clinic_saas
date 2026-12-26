@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Middleware\ProtectDemoLogins;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -52,7 +53,7 @@ class FortifyServiceProvider extends ServiceProvider
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
             'error' => $request->session()->get('error'),
-            'demoLogins' => config('clinic.demo')
+            'demoLogins' => ProtectDemoLogins::enabled()
                 ? array_map(fn (array $login) => $login + ['password' => config('clinic.demo_password')], config('clinic.demo_logins'))
                 : [],
         ]));

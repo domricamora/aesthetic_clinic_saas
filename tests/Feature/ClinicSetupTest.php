@@ -144,7 +144,7 @@ it('gives a new seeded account a password nobody knows', function () {
     $owner = User::where('email', 'owner@aestheticclinic.test')->firstOrFail();
     expect($owner->password)->not->toBeEmpty()
         ->and(Hash::check('password', $owner->password))->toBeFalse()
-        ->and(config('clinic'))->not->toHaveKey('demo_password');
+        ->and(config('clinic.demo_password'))->toBeNull();
 });
 
 it('never renames a branch the clinic has renamed', function () {

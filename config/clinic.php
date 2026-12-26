@@ -12,14 +12,15 @@ return [
     // Set CLINIC_DEMO=false for a clinic running on its own live data.
     'demo' => (bool) env('CLINIC_DEMO', true),
 
-    // Shown on the sign-in page while 'demo' is on, so anyone with the link can try
-    // the office. The seeder keeps their password at demo_password, and
-    // ProtectDemoLogins stops visitors changing their sign-in details.
+    // Listed on the sign-in page, so anyone with the link can try the office, only
+    // when this server's .env sets CLINIC_DEMO_PASSWORD on a demo install. No
+    // password ships in the repository: a server opts in. The seeder keeps these
+    // logins on that password; ProtectDemoLogins stops visitors changing them.
     'demo_logins' => [
         ['role' => 'Clinic owner', 'email' => 'owner@aestheticclinic.test'],
         ['role' => 'Front desk', 'email' => 'reception@aestheticclinic.test'],
     ],
-    'demo_password' => env('CLINIC_DEMO_PASSWORD', 'password'),
+    'demo_password' => env('CLINIC_DEMO_PASSWORD'),
 
     // Organization slug the public website belongs to.
     'organization' => env('CLINIC_ORGANIZATION', 'aesthetic-clinic'),
