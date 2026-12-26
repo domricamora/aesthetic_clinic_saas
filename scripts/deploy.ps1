@@ -13,22 +13,28 @@
 
     and the live one is
 
-        https://patrice.deskpulse.click
+        https://aesthetic.recursive-frog.com
 
     A plain `npm run build` therefore produces a bundle whose every nav link
     points at /aesthetic/public/... and the whole site 404s on click, while
     typing a URL by hand still works. That is the exact failure this script
     exists to prevent.
 
-    The host has no node and no composer, so the frontend is built here and
-    uploaded, and migrations run over there.
+    The host has no node, so the frontend is built here and uploaded;
+    composer, migrations and seeding run over there.
+
+    First deploy into an empty database: add -Initial. It refuses to run
+    unless the live database has no tables, and skips only the check that the
+    database backup is big enough to restore from (an empty database has
+    nothing to restore).
 #>
 [CmdletBinding()]
 param(
-    [string]$Host_ = 'htrjymuo@ck.deskpulse.click',
+    [string]$Host_ = 'htrjymuo@deskpulse.click',
     [int]$Port = 9022,
-    [string]$Remote = '~/public_html/patrice.deskpulse.click',
-    [string]$AppUrl = 'https://patrice.deskpulse.click',
+    [string]$Remote = '~/public_html/aesthetic.recursive-frog.com',
+    [string]$AppUrl = 'https://aesthetic.recursive-frog.com',
+    [switch]$Initial,
     # The database that folder is expected to use. The cPanel account grants one
     # database per site and the name carries the site slug, so this catches a
     # folder that looks right while its .env points somewhere else. Set
@@ -62,7 +68,14 @@ $slug = (Select-String -Path config\clinic.php `
 
 if (-not $slug) { throw 'Could not read the organization slug from config/clinic.php.' }
 
-$expected = "https://$slug.deskpulse.click"
+# Where each brand of this codebase is published. A fork with another slug
+# finds no entry here and stops, so this script cannot publish one clinic over
+# another. Add a line only when the owner names the site.
+$sites = @{ 'aesthetic-clinic' = 'aesthetic.recursive-frog.com' }
+$liveHost = $sites[$slug]
+if (-not $liveHost) { throw "No live site is registered for '$slug' in scripts/deploy.ps1. Refusing to deploy." }
+
+$expected = "https://$liveHost"
 
 Write-Host "This repository is the '$slug' site; it may only deploy to $expected"
 
@@ -80,11 +93,11 @@ deploy script.
 "@
 }
 
-if ($Remote.TrimEnd('/') -notlike "*/public_html/$slug.deskpulse.click") {
+if ($Remote.TrimEnd('/') -notlike "*/public_html/$liveHost") {
     throw @"
 Refusing to deploy. This is the '$slug' repository, so the remote folder must
 be
-    ~/public_html/$slug.deskpulse.click
+    ~/public_html/$liveHost
 but the target is
     $Remote
 "@
@@ -139,13 +152,16 @@ that other database. If '$remoteDb' really is this site's database, pass
 
 Write-Host 'Checking the tree is clean and the suite passes...'
 if (git status --porcelain) { throw 'Uncommitted changes. Commit before deploying.' }
-php artisan test
+# A native command's failure does not stop PowerShell, so every exit code is checked.
+php artisan test --parallel
+if ($LASTEXITCODE -ne 0) { throw 'The test suite failed. Nothing was uploaded.' }
 
 Write-Host "Building the frontend for $AppUrl ..."
 $previous = $env:APP_URL
 $env:APP_URL = $AppUrl
 try {
     npm run build
+    if ($LASTEXITCODE -ne 0) { throw 'The frontend build failed. Nothing was uploaded.' }
 } finally {
     $env:APP_URL = $previous
 }
@@ -176,21 +192,37 @@ Invoke-Remote "cd $Remote && DB=`$(grep -E '^DB_' .env | sed 's/^export //') && 
 
 # A dump that is empty means the mysqldump failed and the deploy would then
 # overwrite the files with no way back. Better to stop here than to discover it
-# during an incident.
+# during an incident. -Initial is the one exception, and only for a database
+# that really has no tables.
 $dumpSize = (& ssh @Ssh $Host_ "wc -c < ~/backups/db-$slug-$stamp.sql").Trim()
-if ($dumpSize -lt 1024) {
+if ($Initial) {
+    $tableCount = & ssh @Ssh $Host_ "cd $Remote && DB=`$(grep -E '^DB_' .env | sed 's/^export //') && eval `"`$DB`" && mysql -N -h `"`${DB_HOST:-localhost}`" -u `"`$DB_USERNAME`" -p`"`$DB_PASSWORD`" `"`$DB_DATABASE`" -e 'show tables' | wc -l"
+    if ($LASTEXITCODE -ne 0 -or ([string]$tableCount).Trim() -ne '0') {
+        throw "-Initial is only for an empty database, and $remoteDb has $(([string]$tableCount).Trim()) tables. Deploy without -Initial."
+    }
+    Write-Host "  initial deploy: $remoteDb is empty"
+} elseif ([int64]$dumpSize -lt 1024) {
     throw "The database backup is only $dumpSize bytes. Refusing to deploy with no usable restore point."
 }
 Write-Host "  site-$slug-$stamp.tar.gz and db-$slug-$stamp.sql ($dumpSize bytes)"
 
 Write-Host 'Uploading source...'
 git archive --format=tar HEAD | & ssh @Ssh $Host_ "cd $Remote && tar xf -"
+if ($LASTEXITCODE -ne 0) { throw 'Uploading the source failed.' }
+
+Write-Host 'Installing PHP packages from composer.lock...'
+Invoke-Remote "cd $Remote && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader"
+Invoke-Remote "cd $Remote && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache && chmod -R 775 storage bootstrap/cache"
+# A new site's .env starts without a key; an existing key is never replaced, or every session and encrypted value is lost.
+Invoke-Remote "cd $Remote && (grep -q '^APP_KEY=base64:' .env || php artisan key:generate --force)"
 
 Write-Host 'Uploading the built frontend...'
 tar cf - -C public build | & ssh @Ssh $Host_ "cd $Remote/public && rm -rf build && tar xf -"
 
 Write-Host 'Migrating, clearing every cache, then rebuilding them...'
 Invoke-Remote "cd $Remote && php artisan migrate --force"
+# The seeders create what is missing and leave existing rows alone, so this is safe on every deploy.
+Invoke-Remote "cd $Remote && php artisan db:seed --force"
 
 # optimize:clear is the whole set -- config, route, view, event, compiled and
 # anything else registered as a cache -- rather than naming three of them and
