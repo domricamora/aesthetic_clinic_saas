@@ -39,14 +39,6 @@
         "alt": "woman receiving facial skincare treatment",
         "license": "Unsplash License"
     },
-    "bridal": {
-        "file": "bridal.jpg",
-        "photographer": "Naeem Ad",
-        "profile": "https://unsplash.com/@mnaeemad",
-        "source": "https://unsplash.com/photos/a-beautiful-bride-is-dressed-up-for-her-wedding-8n1WQSiPKtk",
-        "alt": "A beautiful bride is dressed up for her wedding",
-        "license": "Unsplash License"
-    },
     "cebu": {
         "file": "cebu.jpg",
         "photographer": "Zany Jadraque",
@@ -71,30 +63,6 @@
         "alt": "Doctor writing on a patient's chart",
         "license": "Unsplash License"
     },
-    "doctor-adrian": {
-        "file": "doctor-adrian.jpg",
-        "photographer": "Usman Yousaf",
-        "profile": "https://unsplash.com/@usmanyousaf",
-        "source": "https://unsplash.com/photos/man-in-purple-dress-shirt-wearing-black-framed-eyeglasses-tPxS-1IPZAo",
-        "alt": "man in purple dress shirt wearing black framed eyeglasses",
-        "license": "Unsplash License"
-    },
-    "doctor-maya": {
-        "file": "doctor-maya.jpg",
-        "photographer": "Ocho Artex Media",
-        "profile": "https://unsplash.com/@ochoartex",
-        "source": "https://unsplash.com/photos/woman-in-teal-medical-scrubs-rm7rZYdl3rY",
-        "alt": "A woman with dark curly hair wearing teal medical scrubs with arms crossed",
-        "license": "Unsplash License"
-    },
-    "doctor-sofia": {
-        "file": "doctor-sofia.jpg",
-        "photographer": "Siednji Leon",
-        "profile": "https://unsplash.com/@siednji",
-        "source": "https://unsplash.com/photos/smiling-woman-in-white-long-sleeve-shirt-with-stethoscope-on-her-neck-lnlSIsiSjjc",
-        "alt": "smiling woman in white long sleeve shirt with stethoscope on her neck",
-        "license": "Unsplash License"
-    },
     "facial": {
         "file": "facial.jpg",
         "photographer": "Rosa Rafael",
@@ -117,14 +85,6 @@
         "profile": "https://unsplash.com/@lindsayrc81",
         "source": "https://unsplash.com/photos/a-woman-getting-her-hair-cut-by-a-hair-stylist-Md_DhaFsnCQ",
         "alt": "a woman getting her hair cut by a hair stylist",
-        "license": "Unsplash License"
-    },
-    "hero-texture": {
-        "file": "hero-texture.jpg",
-        "photographer": "ibnu ihza",
-        "profile": "https://unsplash.com/@mahendra_10",
-        "source": "https://unsplash.com/photos/two-viscous-liquids-overlap-on-a-neutral-background-GeG4U-lAF10",
-        "alt": "Two viscous liquids overlap on a neutral background",
         "license": "Unsplash License"
     },
     "hydrafacial": {
