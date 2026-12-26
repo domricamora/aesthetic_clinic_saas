@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
@@ -9,12 +10,20 @@ export default function AppSidebarLayout({
     children,
     breadcrumbs = [],
 }: AppLayoutProps) {
+    // Keyed to the screen, not the url: a filter on the same screen keeps its state.
+    const { component } = usePage();
+
     return (
         <AppShell variant="sidebar">
             <AppSidebar />
             <AppContent variant="sidebar" className="min-w-0 overflow-x-clip">
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
-                {children}
+                <div
+                    key={component}
+                    className="page-enter flex min-w-0 flex-1 flex-col"
+                >
+                    {children}
+                </div>
             </AppContent>
             <CommandPalette />
         </AppShell>

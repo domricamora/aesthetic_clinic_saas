@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
+    ClipboardList,
     Package,
     PackagePlus,
     Search,
@@ -32,6 +33,22 @@ type Props = {
     alert: string | null;
     rows: StockRow[];
     alerts: { expired: number; expiring: number; low: number; out: number };
+    shortfalls: {
+        id: number;
+        reference: string;
+        date: string;
+        service: string;
+        products: { id: number; label: string }[];
+    }[];
+    discrepancies: {
+        id: number;
+        product_id: number;
+        product: string | null;
+        on_hand: number;
+        lots: number;
+        ledger: number;
+        found: string;
+    }[];
     total_value: number;
     movements: Movement[];
     movement_types: Labels;
@@ -47,6 +64,8 @@ export default function InventoryIndex({
     rows,
     alerts,
     total_value,
+    shortfalls,
+    discrepancies,
     movements,
 }: Props) {
     const can = useCan();
@@ -146,6 +165,17 @@ export default function InventoryIndex({
                                 </Link>
                                 <Link
                                     href={
+                                        inventory.count({
+                                            query: { branch: branch.id },
+                                        }).url
+                                    }
+                                    className="press inline-flex h-10 items-center gap-2 border border-border bg-background px-4 text-sm hover:bg-mist dark:hover:bg-white/5"
+                                >
+                                    <ClipboardList className="h-4 w-4" />
+                                    Count stock
+                                </Link>
+                                <Link
+                                    href={
                                         inventory.receive({
                                             query: { branch: branch.id },
                                         }).url
@@ -201,6 +231,134 @@ export default function InventoryIndex({
                         </p>
                     </div>
                 </div>
+
+                {discrepancies.length > 0 && (
+                    <section className="border border-destructive/40 bg-destructive/5 px-4 py-3">
+                        <h2 className="text-sm font-semibold">
+                            Records disagree: count these
+                        </h2>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            The nightly check found the shelf count, the lots
+                            and the stock ledger out of step. Count the product
+                            and save the real number; the flag clears on the
+                            next check.
+                        </p>
+                        <ul className="mt-3 divide-y divide-border text-sm">
+                            {discrepancies.map((d) => (
+                                <li
+                                    key={d.id}
+                                    className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-2"
+                                >
+                                    <span>
+                                        {d.product}{' '}
+                                        <span className="text-muted-foreground">
+                                            (since {d.found})
+                                        </span>
+                                    </span>
+                                    <span className="flex items-center gap-4 text-muted-foreground tabular-nums">
+                                        Shelf {d.on_hand}, lots {d.lots}, ledger{' '}
+                                        {d.ledger}
+                                        {can('inventory.create') && (
+                                            <Link
+                                                href={
+                                                    inventory.adjust({
+                                                        query: {
+                                                            branch: branch.id,
+                                                            product:
+                                                                d.product_id,
+                                                        },
+                                                    }).url
+                                                }
+                                                className="text-foreground underline underline-offset-2"
+                                            >
+                                                Count
+                                            </Link>
+                                        )}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
+                {shortfalls.length > 0 && (
+                    <section className="border border-gold/50 bg-gold/10 px-4 py-3">
+                        <h2 className="text-sm font-semibold">
+                            Count these: services used more than the records
+                            held
+                        </h2>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            The client was served and the sale went through.
+                            Count the products below and record the real number,
+                            so the shelf matches, then mark the line as counted.
+                        </p>
+                        <ul className="mt-3 divide-y divide-border text-sm">
+                            {shortfalls.map((s) => (
+                                <li
+                                    key={s.id}
+                                    className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2"
+                                >
+                                    <span>
+                                        {s.service}{' '}
+                                        <span className="text-muted-foreground">
+                                            ({s.reference}, {s.date})
+                                        </span>
+                                    </span>
+                                    <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                        {s.products.map((p) => (
+                                            <span
+                                                key={p.id}
+                                                className="text-muted-foreground"
+                                            >
+                                                {p.label}
+                                                {can('inventory.create') && (
+                                                    <>
+                                                        {' '}
+                                                        <Link
+                                                            href={
+                                                                inventory.adjust(
+                                                                    {
+                                                                        query: {
+                                                                            branch: branch.id,
+                                                                            product:
+                                                                                p.id,
+                                                                        },
+                                                                    },
+                                                                ).url
+                                                            }
+                                                            className="text-foreground underline underline-offset-2"
+                                                        >
+                                                            Count
+                                                        </Link>
+                                                    </>
+                                                )}
+                                            </span>
+                                        ))}
+                                        {can('inventory.create') && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    router.patch(
+                                                        inventory.shortfalls.counted(
+                                                            s.id,
+                                                        ).url,
+                                                        {},
+                                                        {
+                                                            preserveScroll: true,
+                                                        },
+                                                    )
+                                                }
+                                                className="press h-8 border border-border bg-background px-3 text-xs hover:bg-mist dark:hover:bg-white/5"
+                                            >
+                                                Mark as counted
+                                            </button>
+                                        )}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2">
                     <form

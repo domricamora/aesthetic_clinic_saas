@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\Setup\ClearClinicData;
 use App\Actions\Setup\LoadClinicData;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -43,10 +44,14 @@ class SetupController extends Controller
      * Accounts, the clinic, its branches and the roles all survive, so the
      * person who pressed this is still signed in afterwards. Everything a
      * seeder would put back is what goes.
+     *
+     * It takes the books, payroll and every sale with it, so it is the owner's
+     * call (approvals.decide), behind a fresh password, and on the audit log.
      */
     public function clear(): RedirectResponse
     {
         $result = (new ClearClinicData)();
+        AuditLog::record('setup.clear', "Cleared the clinic data: {$result['total']} rows from {$result['tables']} lists", null, ['rows' => $result['rows']]);
 
         return back()->with('success', "Clinic data cleared: {$result['total']} rows from {$result['tables']} lists. Your account and the clinic itself are untouched.");
     }

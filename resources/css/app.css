@@ -1,3 +1,7 @@
+@import '@fontsource/gloock';
+@import '@fontsource-variable/hanken-grotesk';
+@import '@fontsource-variable/hanken-grotesk/wght-italic.css';
+
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
@@ -9,60 +13,93 @@
 
 @theme {
     --font-sans:
-        'Jost', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
-        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-display: 'Bodoni Moda', 'Didot', 'Bodoni 72', Georgia, serif;
+        'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+    --font-display: 'Gloock', 'Times New Roman', Georgia, serif;
+    --font-serif: 'Gloock', 'Times New Roman', Georgia, serif;
+    --font-brand: var(--font-display);
 
-    /* Square corners everywhere (owner rule); avatars use rounded-full. */
-    --radius-lg: var(--radius);
-    --radius-md: var(--radius);
-    --radius-sm: var(--radius);
+    /*
+     * Owner palette (2026-12-27): Eggshell #F9F6F1, Linen #EDE3D9, Sand
+     * #CDC0B0, Sage #727A6B, Hunter #35422E (sampled from the reference
+     * board). Ink is hunter pushed toward black for body copy.
+     */
+    --color-eggshell: #f9f6f1;
+    --color-linen: #ede3d9;
+    --color-sand: #cdc0b0;
+    --color-sand-deep: #a8977f;
+    --color-sage: #727a6b;
+    --color-sage-ink: #545b4e;
+    --color-hunter: #35422e;
+    --color-hunter-deep: #252f20;
+    --color-ink: #1f271b;
 
-    /* Brand palette (mirrors config/clinic.php colors): deep plum-violet
-       fields, Patrice violet for emphasis, champagne gold for accents. */
-    --color-plum: #3e1459;
-    --color-plum-deep: #2a0b3d;
-    --color-violet: #7822b8;
-    --color-lilac: #e7daf2;
-    --color-mist: #f7f3fa;
-    --color-gold: #d4ae6a;
-    --color-gold-deep: #9c7330;
-    --color-ink: #1e0f2b;
+    /*
+     * Older token names, kept so every page follows the palette; the roles are
+     * set by contrast on eggshell:
+     *   ocean      hunter: headings, solid buttons, dark fields (10.6:1)
+     *   royal      sage: borders, focus, large accents (4.3:1, large and UI only)
+     *   royal-ink  sage darkened for small accent text (6.6:1)
+     *   aqua       sand: fills and highlights, always with ink on it
+     *   powder     sand: accent on hunter fields (5.6:1)
+     *   ice/pearl  linen and eggshell surfaces and hairlines
+     *   charcoal   ink for body copy (14:1)
+     */
+    --color-ocean: var(--color-hunter);
+    --color-royal: var(--color-sage);
+    --color-royal-ink: var(--color-sage-ink);
+    --color-aqua: var(--color-sand);
+    --color-powder: var(--color-sand);
+    --color-soft-aqua: var(--color-linen);
+    --color-ice: var(--color-linen);
+    --color-pure-white: #ffffff;
+    --color-pearl: var(--color-eggshell);
+    --color-champagne: var(--color-sand);
+    --color-charcoal: var(--color-ink);
+
+    --color-plum: var(--color-hunter);
+    --color-plum-deep: var(--color-hunter-deep);
+    --color-rose: var(--color-sand);
+    --color-rose-deep: var(--color-sage-ink);
+    --color-rose-ink: var(--color-sage-ink);
+    --color-blush: var(--color-linen);
+    --color-soft-rose: var(--color-eggshell);
+    --color-ivory: var(--color-eggshell);
+    --color-text: var(--color-ink);
+
+    --color-violet: var(--color-sage-ink);
+    --color-gold: var(--color-sand);
+    --color-gold-deep: var(--color-hunter);
+    --color-lilac: var(--color-linen);
+    --color-mist: var(--color-eggshell);
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
-
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
-
     --color-popover: var(--popover);
     --color-popover-foreground: var(--popover-foreground);
-
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
-
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
-
     --color-muted: var(--muted);
     --color-muted-foreground: var(--muted-foreground);
-
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
-
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
-
+    --color-success: var(--success);
+    --color-warning: var(--warning);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
-
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
     --color-chart-3: var(--chart-3);
     --color-chart-4: var(--chart-4);
     --color-chart-5: var(--chart-5);
-
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar-primary: var(--sidebar-primary);
@@ -71,92 +108,131 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+
+    --animate-shimmer: shimmer 1.6s ease-in-out infinite;
 }
 
-/*
- * The marketing site gets the display serif; it is a brand choice and it
- * belongs there. The backend is a different job: staff read it all day,
- * scanning figures down a column, and on a screen of numbers a high-contrast
- * serif is decoration that costs legibility. So the whole backend re-points
- * the display token at the sans stack.
- *
- * Re-pointing the token rather than editing every screen means a page added
- * next month is legible without anyone having to remember.
- */
 [data-shell='admin'] {
     --font-display: var(--font-sans);
 }
 
 :root,
 .theme-light {
-    --background: #ffffff;
-    --foreground: #1e0f2b;
+    --background: #f9f6f1;
+    --foreground: #1f271b;
     --card: #ffffff;
-    --card-foreground: #1e0f2b;
+    --card-foreground: #1f271b;
     --popover: #ffffff;
-    --popover-foreground: #1e0f2b;
-    --primary: #3e1459;
-    --primary-foreground: #ffffff;
-    --secondary: #e7daf2;
-    --secondary-foreground: #2a0b3d;
-    --muted: #f7f3fa;
-    --muted-foreground: #5d4f69;
-    --accent: #f1e9f7;
-    --accent-foreground: #1e0f2b;
-    --destructive: #b42318;
-    --destructive-foreground: #b42318;
-    --border: #e6dcee;
-    --input: #d6c7e2;
-    --ring: #7822b8;
-    --chart-1: #3e1459;
-    --chart-2: #d4ae6a;
-    --chart-3: #7822b8;
-    --chart-4: #b995dc;
-    --chart-5: #8a7d96;
+    --popover-foreground: #1f271b;
+    --primary: #35422e;
+    --primary-foreground: #f9f6f1;
+    --secondary: #ede3d9;
+    --secondary-foreground: #35422e;
+    --muted: #f3eee7;
+    --muted-foreground: #5c6355;
+    --accent: #ede3d9;
+    --accent-foreground: #35422e;
+    --destructive: #a3392b;
+    --destructive-foreground: #ffffff;
+    --success: #3f6b3a;
+    --warning: #9a6a1f;
+    --border: #e6ddd2;
+    --input: #d6cbbe;
+    --ring: #727a6b;
+    --chart-1: #4a7a35;
+    --chart-2: #3a6db0;
+    --chart-3: #c76a2e;
+    --chart-4: #9a4f86;
+    --chart-5: #a8892a;
     --radius: 0;
-    --sidebar: #2a0b3d;
-    --sidebar-foreground: #e7daf2;
-    --sidebar-primary: #d4ae6a;
-    --sidebar-primary-foreground: #1e0f2b;
-    --sidebar-accent: #3e1459;
-    --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: #4a1a69;
-    --sidebar-ring: #d4ae6a;
+    --sidebar: #f3eee7;
+    --sidebar-foreground: #1f271b;
+    --sidebar-primary: #35422e;
+    --sidebar-primary-foreground: #f9f6f1;
+    --sidebar-accent: #e8dfd3;
+    --sidebar-accent-foreground: #1f271b;
+    --sidebar-border: #e2d8cc;
+    --sidebar-ring: #727a6b;
+    --skeleton: #ece5db;
+    --skeleton-shine: #f7f3ec;
+    color-scheme: light;
 }
 
+/* Night in the office: hunter pushed to near black, sand as the light. */
 .dark {
-    --background: #140a1d;
-    --foreground: #f1eaf7;
-    --card: #1d0f29;
-    --card-foreground: #f1eaf7;
-    --popover: #1d0f29;
-    --popover-foreground: #f1eaf7;
-    --primary: #c9a2ea;
-    --primary-foreground: #140a1d;
-    --secondary: #2c1640;
-    --secondary-foreground: #e7daf2;
-    --muted: #241235;
-    --muted-foreground: #b3a3c2;
-    --accent: #2c1640;
-    --accent-foreground: #f1eaf7;
-    --destructive: #f04438;
-    --destructive-foreground: #f97066;
-    --border: #36204a;
-    --input: #432a5a;
-    --ring: #d4ae6a;
-    --chart-1: #c9a2ea;
-    --chart-2: #d4ae6a;
-    --chart-3: #9b5fd6;
-    --chart-4: #ebcf94;
-    --chart-5: #b3a3c2;
-    --sidebar: #0f0616;
-    --sidebar-foreground: #e4d6ef;
-    --sidebar-primary: #d4ae6a;
-    --sidebar-primary-foreground: #140a1d;
-    --sidebar-accent: #221033;
-    --sidebar-accent-foreground: #f1eaf7;
-    --sidebar-border: #2c1640;
-    --sidebar-ring: #d4ae6a;
+    --background: #11150f;
+    --foreground: #ece6dc;
+    --card: #181d15;
+    --card-foreground: #ece6dc;
+    --popover: #1d2319;
+    --popover-foreground: #ece6dc;
+    --primary: #d8ccbb;
+    --primary-foreground: #161b13;
+    --secondary: #232a1f;
+    --secondary-foreground: #ece6dc;
+    --muted: #1b2118;
+    --muted-foreground: #a7a99a;
+    --accent: #262e22;
+    --accent-foreground: #ece6dc;
+    --destructive: #e07a68;
+    --destructive-foreground: #161b13;
+    --success: #9cc48f;
+    --warning: #e0b469;
+    --border: #2a3226;
+    --input: #384232;
+    --ring: #a9b29e;
+    --chart-1: #6f9c56;
+    --chart-2: #6590cc;
+    --chart-3: #d47f49;
+    --chart-4: #b26ea0;
+    --chart-5: #b39338;
+    --sidebar: #0d110c;
+    --sidebar-foreground: #ece6dc;
+    --sidebar-primary: #d8ccbb;
+    --sidebar-primary-foreground: #161b13;
+    --sidebar-accent: #1d2419;
+    --sidebar-accent-foreground: #ece6dc;
+    --sidebar-border: #232a1f;
+    --sidebar-ring: #a9b29e;
+    --skeleton: #1f261b;
+    --skeleton-shine: #2a3326;
+    color-scheme: dark;
+
+    /*
+     * Office screens written for the light palette name brand colours
+     * directly (bg-plum, text-gold-deep, hover:bg-mist). Remapped here so
+     * they read on the dark ground without touching each screen: plum
+     * becomes the sand primary, the deep accents lift to light sage.
+     * Lilac stays light, because the existing dark: variants use it as text.
+     */
+    --color-plum: #d8ccbb;
+    --color-plum-deep: #e9dfd0;
+    --color-gold-deep: #d8ccbb;
+    --color-violet: #b7c2a8;
+    --color-royal: #a9b29e;
+    --color-royal-ink: #b7c2a8;
+    --color-rose-ink: #a7a99a;
+    --color-mist: #1d2319;
+    --color-ice: #384232;
+    --color-charcoal: #ece6dc;
+    --color-ink: #ece6dc;
+    --color-ocean: #d8ccbb;
+}
+
+/* Fills that turned light in the dark office carry dark text, whatever text-white says. */
+.dark .bg-plum,
+.dark .bg-plum-deep,
+.dark .bg-gold-deep,
+.dark .hover\:bg-plum-deep:hover,
+.dark .hover\:bg-plum:hover {
+    color: var(--primary-foreground);
+}
+
+/* Light tints without a dark variant become a faint sand wash. */
+.dark .bg-lilac,
+.dark .bg-lilac\/60,
+.dark .hover\:bg-lilac\/50:hover {
+    background-color: rgb(216 204 187 / 0.1);
 }
 
 @layer base {
@@ -166,63 +242,279 @@
 
     body {
         @apply bg-background text-foreground;
+        font-family: var(--font-sans);
+        font-size: 17px;
+        font-weight: 400;
+        line-height: 1.7;
     }
 
-    h1,
-    h2,
+    h1 {
+        font-family: var(--font-display);
+        font-size: clamp(42px, 6vw, 88px);
+        font-weight: 400;
+        line-height: 1;
+        letter-spacing: -0.025em;
+        text-wrap: balance;
+    }
+
+    h2 {
+        font-family: var(--font-display);
+        font-size: clamp(32px, 4.2vw, 58px);
+        font-weight: 400;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+    }
+
     h3 {
-        @apply font-display tracking-tight;
+        font-family: var(--font-display);
+        font-size: clamp(22px, 2.4vw, 30px);
+        font-weight: 400;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+    }
+
+    /* The sizes above are the website's. In the office a heading without a
+       size class is a panel title, not a hero. Still in the base layer, so
+       any text-* utility wins. */
+    [data-shell='admin'] h2,
+    [data-shell='admin'] h3 {
+        font-size: 1rem;
+        line-height: 1.4;
+        letter-spacing: 0;
     }
 }
 
-/* Public site: theme the parts the browser draws. */
-.site ::selection {
-    background: var(--color-gold);
-    color: var(--color-ink);
+[data-shell='admin'] h1,
+[data-shell='admin'] h2,
+[data-shell='admin'] h3 {
+    font-family: var(--font-sans);
+}
+
+.gutter {
+    padding-inline: 1rem;
+}
+
+@media (min-width: 40rem) {
+    .gutter {
+        padding-inline: 2rem;
+    }
+}
+
+@media (min-width: 64rem) {
+    .gutter {
+        padding-inline: max(3rem, calc((100% - 100rem) / 2));
+    }
 }
 
 .site {
-    scrollbar-color: var(--color-plum) var(--color-mist);
-    accent-color: var(--color-plum);
+    --radius: 0;
+    scrollbar-color: var(--color-royal) var(--color-ice);
+    accent-color: var(--color-royal);
 }
 
 .site :focus-visible {
-    outline: 2px solid var(--color-violet);
+    outline: 2px solid var(--color-royal);
     outline-offset: 3px;
 }
 
 .site .on-dark :focus-visible {
-    outline-color: var(--color-gold);
+    outline-color: var(--color-aqua);
 }
 
-/* Appointment card stock: white face with a debossed hairline edge. */
+/* Appointment card stock */
 .card-stock {
-    background: #fff;
+    background: #ffffff;
     box-shadow:
-        inset 0 0 0 1px rgb(30 15 43 / 0.08),
-        inset 0 0 0 6px #fff,
-        inset 0 0 0 7px rgb(30 15 43 / 0.06),
-        0 24px 48px -24px rgb(20 6 30 / 0.5);
+        inset 0 0 0 1px rgb(53 66 46 / 0.08),
+        inset 0 0 0 6px #ffffff,
+        inset 0 0 0 7px rgb(53 66 46 / 0.05),
+        0 24px 48px -24px rgb(53 66 46 / 0.3);
 }
 
 .numerals {
     font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* One reveal grammar for the whole site: content is visible by default,
-   JS adds .reveal-ready, and elements settle up as they enter. */
+/* Tracked label that sits above a section heading */
+.eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    font-weight: 500;
+    color: var(--color-royal-ink);
+}
+
+.on-dark .eyebrow,
+.eyebrow.on-dark {
+    color: var(--color-soft-aqua);
+}
+
+/* Hairline that fades out */
+.rule-fade {
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        var(--color-royal),
+        var(--color-aqua) 45%,
+        transparent
+    );
+}
+
+@layer components {
+    .nav-link {
+        font-family: var(--font-sans);
+        font-size: 14px;
+        font-weight: 450;
+        transition: color 150ms ease-out;
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.8rem 1.6rem;
+        font-family: var(--font-sans);
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        line-height: 1.25rem;
+        text-align: center;
+        white-space: nowrap;
+        border-radius: 0;
+        transition:
+            transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+            background-color 160ms ease-out,
+            color 160ms ease-out,
+            border-color 160ms ease-out;
+    }
+
+    .btn:active {
+        transform: scale(0.97);
+    }
+
+    .btn-solid {
+        background: var(--color-ocean);
+        color: #ffffff;
+    }
+
+    .btn-solid:hover {
+        background: var(--color-hunter-deep);
+    }
+
+    .btn-royal {
+        background: var(--color-royal-ink);
+        color: #ffffff;
+    }
+
+    .btn-royal:hover {
+        background: var(--color-ocean);
+    }
+
+    .on-dark .btn-solid {
+        background: var(--color-aqua);
+        color: var(--color-charcoal);
+    }
+
+    .on-dark .btn-solid:hover {
+        background: #ffffff;
+        color: var(--color-ocean);
+    }
+
+    .btn-outline {
+        border: 1px solid var(--color-royal);
+        color: var(--color-ocean);
+    }
+
+    .btn-outline:hover {
+        background: var(--color-ocean);
+        border-color: var(--color-ocean);
+        color: #ffffff;
+    }
+
+    .on-dark .btn-outline {
+        border-color: rgba(255, 255, 255, 0.4);
+        color: #ffffff;
+    }
+
+    .on-dark .btn-outline:hover {
+        border-color: var(--color-aqua);
+        background: var(--color-aqua);
+        color: var(--color-ocean);
+    }
+}
+
+.figure-rule {
+    position: relative;
+}
+
+.figure-rule::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-royal), var(--color-aqua));
+}
+
 @media (prefers-reduced-motion: no-preference) {
+    .figure-rule::before {
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .figure-rule:hover::before,
+    .figure-rule:focus-visible::before {
+        transform: scaleX(1);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* On the way down the page: each block rises a little and comes into
+       focus, one after another. Kept under 300ms (owner); the softness is
+       the curve and the blur, not the length. */
     .reveal-ready [data-reveal] {
         opacity: 0;
-        transform: translateY(14px);
+        transform: translateY(16px);
+        filter: blur(4px);
         transition:
-            opacity 260ms cubic-bezier(0.23, 1, 0.32, 1),
-            transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
-        transition-delay: calc(var(--i, 0) * 50ms);
+            opacity 280ms cubic-bezier(0.23, 1, 0.32, 1),
+            transform 280ms cubic-bezier(0.23, 1, 0.32, 1),
+            filter 280ms cubic-bezier(0.23, 1, 0.32, 1);
+        transition-delay: calc(var(--i, 0) * 60ms);
     }
 
     .reveal-ready [data-reveal].is-in {
         opacity: 1;
+        transform: none;
+        filter: none;
+    }
+
+    /* Photographs are unveiled from the bottom edge and settle as they open. */
+    .reveal-ready [data-reveal='image'] {
+        opacity: 1;
+        transform: none;
+        filter: none;
+        clip-path: inset(0 0 100% 0);
+        transition: clip-path 300ms cubic-bezier(0.77, 0, 0.175, 1);
+        transition-delay: calc(var(--i, 0) * 60ms);
+    }
+
+    .reveal-ready [data-reveal='image'] img {
+        transform: scale(1.06);
+        transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+        transition-delay: calc(var(--i, 0) * 60ms);
+    }
+
+    .reveal-ready [data-reveal='image'].is-in {
+        clip-path: inset(0 0 0 0);
+    }
+
+    .reveal-ready [data-reveal='image'].is-in img {
         transform: none;
     }
 }
@@ -237,3 +529,538 @@
 .press:active {
     transform: scale(0.97);
 }
+
+/*
+ * Office motion (owner, 2026-10-27): crisp, under 300ms, transform and
+ * opacity only, custom ease-out curves. Reduced motion keeps the fades.
+ */
+:root {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* A new screen settles in; filters on the same screen do not replay it.
+   `backwards` so no transform is left behind to trap fixed children. */
+[data-shell='admin'] .page-enter {
+    animation: office-rise 200ms var(--ease-out) backwards;
+}
+
+/* Figures in a row arrive one after another. */
+[data-shell='admin'] .stagger > * {
+    animation: office-rise 220ms var(--ease-out) backwards;
+}
+
+[data-shell='admin'] .stagger > :nth-child(2) {
+    animation-delay: 40ms;
+}
+
+[data-shell='admin'] .stagger > :nth-child(3) {
+    animation-delay: 80ms;
+}
+
+[data-shell='admin'] .stagger > :nth-child(4) {
+    animation-delay: 120ms;
+}
+
+[data-shell='admin'] .stagger > :nth-child(5) {
+    animation-delay: 160ms;
+}
+
+[data-shell='admin'] .stagger > :nth-child(n + 6) {
+    animation-delay: 200ms;
+}
+
+/* What a panel or a tab shows when it opens. */
+.reveal {
+    animation: office-reveal 180ms var(--ease-out) backwards;
+}
+
+@keyframes office-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes office-reveal {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes office-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+/* Every button answers a press. */
+[data-slot='button'] {
+    transition-property:
+        color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out);
+}
+
+[data-slot='button']:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+/* Menus and tooltips grow out of what was pressed, on a strong curve. */
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'] {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+
+[data-slot='tooltip-content'] {
+    transform-origin: var(--radix-tooltip-content-transform-origin);
+}
+
+[data-slot$='-content'][data-state='open'],
+[data-slot$='-overlay'][data-state='open'] {
+    --tw-ease: var(--ease-out);
+}
+
+/* The side drawer: the iOS sheet curve in, a quicker exit. */
+[data-slot='sheet-content'][data-state='open'] {
+    --tw-ease: var(--ease-drawer);
+    --tw-duration: 280ms;
+}
+
+[data-slot='sheet-content'][data-state='closed'],
+[data-slot='sheet-overlay'] {
+    --tw-duration: 200ms;
+}
+
+/* The page you are on, marked in the accent. */
+[data-sidebar='menu-button'] {
+    transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        box-shadow 150ms ease;
+}
+
+[data-sidebar='menu-button'][data-active='true'] {
+    box-shadow: inset 2px 0 0 var(--color-aqua);
+}
+
+/* Keyboard focus is always visible, in the brand colour. */
+[data-shell='admin']
+    :is(a, button, summary, [role='tab'], select):focus-visible {
+    outline: 2px solid var(--color-royal-ink);
+    outline-offset: 2px;
+}
+
+/* Quieter scrollbars on tab strips and tables. */
+[data-shell='admin'] * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-powder) transparent;
+}
+
+/* A tick lands rather than appears. */
+[data-slot='checkbox-indicator'] {
+    animation: office-tick 140ms var(--ease-out);
+}
+
+@keyframes office-tick {
+    from {
+        opacity: 0;
+        transform: scale(0.8);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-shell='admin'] .page-enter,
+    [data-shell='admin'] .stagger > *,
+    .reveal,
+    [data-slot='checkbox-indicator'] {
+        animation-name: office-fade;
+    }
+
+    [data-slot='button']:active:not(:disabled) {
+        transform: none;
+    }
+}
+
+/* A blog article's body: Markdown rendered on the server (Post::markdown). */
+.prose-article {
+    color: var(--color-muted-foreground);
+    line-height: 1.75;
+}
+
+.prose-article > * + * {
+    margin-top: 1.1em;
+}
+
+.prose-article h2,
+.prose-article h3 {
+    margin-top: 1.8em;
+    color: var(--color-foreground);
+    font-family: var(--font-display);
+    line-height: 1.2;
+}
+
+.prose-article h2 {
+    font-size: 1.75rem;
+}
+
+.prose-article h3 {
+    font-size: 1.35rem;
+}
+
+.prose-article strong {
+    color: var(--color-foreground);
+    font-weight: 600;
+}
+
+.prose-article a {
+    color: var(--color-rose-ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.prose-article ul,
+.prose-article ol {
+    padding-left: 1.25rem;
+}
+
+.prose-article ul {
+    list-style: square;
+}
+
+.prose-article ol {
+    list-style: decimal;
+}
+
+.prose-article li + li {
+    margin-top: 0.35em;
+}
+
+.prose-article blockquote {
+    border-left: 2px solid var(--color-gold);
+    padding-left: 1rem;
+    color: var(--color-foreground);
+    font-style: italic;
+}
+
+.prose-article img {
+    width: 100%;
+    height: auto;
+}
+
+/* Photo lightbox (components/lightbox.tsx): fades in; the photo settles from 96%. */
+.lightbox[open] {
+    animation: lightbox-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.lightbox[open] .lightbox-image {
+    animation: lightbox-photo 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes lightbox-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes lightbox-photo {
+    from {
+        transform: scale(0.96);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lightbox[open] .lightbox-image {
+        animation: none;
+    }
+}
+
+/*
+ * Spa menu world (2026-12-27). The site reads as the treatment menu a
+ * five-star spa hands you: linen card stock on hunter table fields, dotted
+ * price leaders, small tracked menu headings, tabular numerals.
+ */
+@layer components {
+    .menu-heading {
+        font-family: var(--font-sans);
+        font-size: 0.72rem;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+    }
+
+    .menu-link {
+        position: relative;
+        padding-block: 0.4rem;
+        font-family: var(--font-sans);
+        font-size: 0.82rem;
+        font-weight: 500;
+        letter-spacing: 0.03em;
+        color: rgb(31 39 27 / 0.72);
+        transition: color 150ms ease-out;
+    }
+
+    .menu-link::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0.1rem;
+        height: 1px;
+        background: currentColor;
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .menu-link:hover,
+    .menu-link.is-active {
+        color: var(--color-hunter);
+    }
+
+    .menu-link:hover::after,
+    .menu-link.is-active::after {
+        transform: scaleX(1);
+    }
+
+    /* The dotted line between a course and its price. */
+    .leader {
+        flex: 1 1 auto;
+        min-width: 1.25rem;
+        align-self: baseline;
+        border-bottom: 1px dotted var(--color-sand-deep);
+        transform: translateY(-0.28em);
+    }
+
+    .leader-light {
+        border-color: rgb(249 246 241 / 0.35);
+    }
+
+    /* Heavy linen card stock: a faint weave, a pressed edge, a real shadow. */
+    .linen-stock {
+        background-color: var(--color-linen);
+        background-image:
+            repeating-linear-gradient(
+                0deg,
+                rgb(53 66 46 / 0.028) 0 1px,
+                transparent 1px 3px
+            ),
+            repeating-linear-gradient(
+                90deg,
+                rgb(53 66 46 / 0.022) 0 1px,
+                transparent 1px 4px
+            );
+        box-shadow:
+            inset 0 0 0 1px rgb(255 255 255 / 0.45),
+            0 2px 4px -2px rgb(13 17 11 / 0.25),
+            0 40px 80px -40px rgb(13 17 11 / 0.65);
+    }
+
+    .eggshell-stock {
+        background-color: var(--color-eggshell);
+        background-image: repeating-linear-gradient(
+            0deg,
+            rgb(53 66 46 / 0.02) 0 1px,
+            transparent 1px 3px
+        );
+    }
+
+    /* A photograph or film tipped in beside the card, like a plate in a menu. */
+    .plate {
+        position: relative;
+        overflow: hidden;
+        background: var(--color-hunter-deep);
+    }
+
+    .plate > img,
+    .plate > video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .plate::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        box-shadow: inset 0 0 0 1px rgb(249 246 241 / 0.12);
+        pointer-events: none;
+    }
+}
+
+.site ::selection {
+    background: var(--color-sand);
+    color: var(--color-ink);
+}
+
+.site .on-dark ::selection,
+.site .on-dark::selection {
+    background: var(--color-eggshell);
+    color: var(--color-hunter);
+}
+
+.site {
+    caret-color: var(--color-hunter);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* The card lands once; its leaders draw in after it, line by line. */
+    .menu-land {
+        animation: menu-land 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    }
+
+    .menu-land .leader {
+        transform-origin: left;
+        animation: leader-draw 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+        animation-delay: calc(120ms + var(--i, 0) * 50ms);
+    }
+
+    .menu-tick {
+        animation: menu-tick 180ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+}
+
+@keyframes menu-land {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+@keyframes leader-draw {
+    from {
+        transform: translateY(-0.28em) scaleX(0);
+    }
+    to {
+        transform: translateY(-0.28em) scaleX(1);
+    }
+}
+
+@keyframes menu-tick {
+    from {
+        transform: scale(0.6);
+        opacity: 0;
+    }
+}
+
+/* Skeletons: a slow sheen across the placeholder, still under reduced motion. */
+@keyframes shimmer {
+    from {
+        background-position: 150% 0;
+    }
+    to {
+        background-position: -50% 0;
+    }
+}
+
+.skeleton {
+    background-color: var(--skeleton);
+    background-image: linear-gradient(
+        100deg,
+        transparent 30%,
+        var(--skeleton-shine) 50%,
+        transparent 70%
+    );
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton {
+        animation: none;
+        background-image: none;
+    }
+}
+
+/* Office sidebar sections fold open and shut; instant for reduced motion. */
+.nav-fold {
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .nav-fold[data-state='open'] {
+        animation: nav-fold-open 200ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .nav-fold[data-state='closed'] {
+        animation: nav-fold-close 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+}
+
+@keyframes nav-fold-open {
+    from {
+        height: 0;
+        opacity: 0;
+    }
+    to {
+        height: var(--radix-collapsible-content-height);
+    }
+}
+
+@keyframes nav-fold-close {
+    from {
+        height: var(--radix-collapsible-content-height);
+    }
+    to {
+        height: 0;
+        opacity: 0;
+    }
+}
+
+/*
+ * Charts arrive once: lines and areas wipe in from the left, bars grow from
+ * their baseline, the ring settles. Under 300 ms, nothing for reduced motion.
+ * Fill mode backwards, so nothing is left clipped or transformed afterwards.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    .chart-reveal {
+        animation: chart-reveal 280ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+    }
+
+    .chart-grow-y {
+        transform-origin: bottom;
+        animation: chart-grow-y 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+        animation-delay: calc(var(--i, 0) * 14ms);
+    }
+
+    .chart-grow-x {
+        transform-origin: left;
+        animation: chart-grow-x 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+        animation-delay: calc(var(--i, 0) * 35ms);
+    }
+
+    .chart-ring {
+        animation: chart-ring 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+    }
+}
+
+@keyframes chart-reveal {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+@keyframes chart-grow-y {
+    from {
+        transform: scaleY(0.04);
+    }
+}
+
+@keyframes chart-grow-x {
+    from {
+        transform: scaleX(0.04);
+    }
+}
+
+@keyframes chart-ring {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+

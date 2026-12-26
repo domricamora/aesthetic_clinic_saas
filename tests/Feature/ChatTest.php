@@ -20,7 +20,7 @@ function visitorToken(): string
 
 function frontDesk(): User
 {
-    return User::where('email', 'reception@patrice.test')->firstOrFail();
+    return User::where('email', 'reception@aestheticclinic.test')->firstOrFail();
 }
 
 it('says the chat is off until the office turns it on', function () {
@@ -250,7 +250,6 @@ it('keeps the live feed behind the same permission as the inbox', function () {
         ->getJson('/admin/chat/'.$conversation->id.'/messages')
         ->assertForbidden();
 });
-
 
 it('closes a conversation without losing the record', function () {
     $token = visitorToken();

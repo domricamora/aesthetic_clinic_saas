@@ -29,6 +29,17 @@ class Appointment extends Model
 
     protected $guarded = ['id'];
 
+    protected static function booted(): void
+    {
+        // The booking keeps the service's name, so it still reads if the service is deleted later.
+        static::saving(function (Appointment $appointment) {
+            // A package or promotion keeps its own name; its service only sets the time.
+            if ($appointment->treatment_id && ! $appointment->package_id && ! $appointment->promotion_id && ($appointment->isDirty('treatment_id') || ! $appointment->service_name)) {
+                $appointment->service_name = Treatment::withoutGlobalScopes()->whereKey($appointment->treatment_id)->value('name');
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return ['starts_at' => 'datetime', 'ends_at' => 'datetime'];

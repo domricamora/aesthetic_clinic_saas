@@ -5,29 +5,42 @@ import Field, { control } from '@/components/admin/field';
 import InputError from '@/components/input-error';
 import type { Labels } from '@/lib/admin';
 import { clock, formatDate, manilaDate } from '@/lib/admin';
-import { manilaNow, splitTime, toIsoDate } from '@/lib/site';
+import {
+    formatTreatmentPrice,
+    manilaNow,
+    splitTime,
+    staffFor,
+    toIsoDate,
+} from '@/lib/site';
 import { cn } from '@/lib/utils';
 import bookRoutes from '@/routes/book';
+import clientRoutes from '@/routes/admin/clients';
+import { offerFields } from '@/types/site';
+import type { BookOption } from '@/types/site';
 import appointments from '@/routes/admin/appointments';
 import leads from '@/routes/admin/leads';
 
 type Props = {
     date: string;
-    treatments: { id: number; name: string; duration_minutes: number }[];
+    options: BookOption[];
+    can_search_clients: boolean;
     branches: { id: number; name: string }[];
     specialists: {
         id: number;
         name: string;
         title: string;
         branch_ids: number[];
+        treatment_ids: number[];
     }[];
     lead: { id: number; name: string; phone: string | null } | null;
     moving: {
         id: number;
         reference: string;
-        treatment_id: number;
+        treatment_id: number | null;
+        package_id: number | null;
+        promotion_id: number | null;
         branch_id: number;
-        specialist_id: number;
+        specialist_id: number | null;
         starts_at: string;
     } | null;
     sources: Labels;
@@ -35,7 +48,8 @@ type Props = {
 
 export default function AppointmentCreate({
     date,
-    treatments,
+    options,
+    can_search_clients: canSearchClients,
     branches,
     specialists,
     lead,
@@ -49,7 +63,14 @@ export default function AppointmentCreate({
           ? today
           : date;
     const form = useForm({
-        treatment_id: String(moving?.treatment_id ?? ''),
+        // "service:12", "package:3" or "promotion:5".
+        offer: moving
+            ? moving.package_id
+                ? `package:${moving.package_id}`
+                : moving.promotion_id
+                  ? `promotion:${moving.promotion_id}`
+                  : `service:${moving.treatment_id ?? ''}`
+            : '',
         branch_id: String(moving?.branch_id ?? branches[0]?.id ?? ''),
         specialist_id: String(moving?.specialist_id ?? ''),
         date: startDate,
@@ -66,17 +87,24 @@ export default function AppointmentCreate({
         privacy_consent: false,
     });
     const { data, setData, errors } = form;
+    const option = options.find((candidate) => candidate.key === data.offer);
     const [slots, setSlots] = useState<string[] | null>(null);
+    const [clientPicked, setClientPicked] = useState(false);
+    const [suggestions, setSuggestions] = useState<
+        Array<{ id: number; name: string; phone: string | null }>
+    >([]);
     const atBranch = useMemo(
         () =>
-            specialists.filter((s) =>
-                s.branch_ids.includes(Number(data.branch_id)),
+            staffFor(
+                specialists,
+                Number(data.branch_id),
+                option?.treatment_id ?? 0,
             ),
-        [specialists, data.branch_id],
+        [specialists, data.branch_id, option],
     );
 
     useEffect(() => {
-        if (!data.treatment_id || !data.branch_id || !data.date) {
+        if (!option || !data.branch_id || !data.date) {
             setSlots(null);
 
             return;
@@ -87,7 +115,11 @@ export default function AppointmentCreate({
         fetch(
             bookRoutes.slots({
                 query: {
-                    treatment_id: data.treatment_id,
+                    ...Object.fromEntries(
+                        Object.entries(offerFields(option)).filter(
+                            ([, v]) => v !== null,
+                        ),
+                    ),
                     branch_id: data.branch_id,
                     date: data.date,
                     ...(data.specialist_id
@@ -105,10 +137,48 @@ export default function AppointmentCreate({
             .catch(() => undefined);
 
         return () => controller.abort();
-    }, [data.treatment_id, data.branch_id, data.specialist_id, data.date]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data.offer, data.branch_id, data.specialist_id, data.date]);
+
+    useEffect(() => {
+        if (!canSearchClients || clientPicked || data.phone.trim().length < 2) {
+            setSuggestions([]);
+
+            return;
+        }
+
+        const controller = new AbortController();
+        setSuggestions([]);
+        const timer = setTimeout(() => {
+            fetch(clientRoutes.search({ query: { q: data.phone } }).url, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            })
+                .then((response) => (response.ok ? response.json() : []))
+                .then(
+                    (
+                        results: Array<{
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                        }>,
+                    ) => setSuggestions(results),
+                )
+                .catch(() => undefined);
+        }, 200);
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [canSearchClients, clientPicked, data.phone]);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        form.transform(({ offer: _offer, ...rest }) => ({
+            ...rest,
+            ...offerFields(option),
+        }));
         form.post(appointments.store().url, { preserveScroll: true });
     };
 
@@ -146,22 +216,51 @@ export default function AppointmentCreate({
                             <Field
                                 label="Treatment"
                                 htmlFor="treatment"
-                                error={errors.treatment_id}
+                                error={
+                                    (errors as Record<string, string>)
+                                        .treatment_id ??
+                                    (errors as Record<string, string>)
+                                        .package_id ??
+                                    (errors as Record<string, string>)
+                                        .promotion_id
+                                }
                             >
                                 <select
                                     id="treatment"
                                     required
-                                    value={data.treatment_id}
+                                    value={data.offer}
                                     onChange={(e) =>
-                                        setData('treatment_id', e.target.value)
+                                        setData('offer', e.target.value)
                                     }
                                     className={control}
                                 >
-                                    <option value="">Choose a treatment</option>
-                                    {treatments.map((t) => (
-                                        <option key={t.id} value={t.id}>
-                                            {t.name} ({t.duration_minutes} min)
-                                        </option>
+                                    <option value="">
+                                        Choose a treatment, package or promotion
+                                    </option>
+                                    {Object.entries(
+                                        options.reduce<
+                                            Record<string, BookOption[]>
+                                        >((groups, o) => {
+                                            (groups[o.group] ??= []).push(o);
+
+                                            return groups;
+                                        }, {}),
+                                    ).map(([group, items]) => (
+                                        <optgroup key={group} label={group}>
+                                            {items.map((o) => (
+                                                <option
+                                                    key={o.key}
+                                                    value={o.key}
+                                                >
+                                                    {o.name} (
+                                                    {o.duration_minutes} min,{' '}
+                                                    {formatTreatmentPrice(
+                                                        o.price,
+                                                    )}
+                                                    )
+                                                </option>
+                                            ))}
+                                        </optgroup>
                                     ))}
                                 </select>
                             </Field>
@@ -244,7 +343,7 @@ export default function AppointmentCreate({
                             <legend className="mb-2 text-sm font-medium">
                                 Time
                             </legend>
-                            {!data.treatment_id ? (
+                            {!option ? (
                                 <p className="text-sm text-muted-foreground">
                                     Choose a treatment to see open times.
                                 </p>
@@ -388,24 +487,70 @@ export default function AppointmentCreate({
                                     />
                                 </Field>
                             </div>
-                            <Field
-                                label="Mobile number"
-                                htmlFor="phone"
-                                error={errors.phone}
-                            >
-                                <input
-                                    id="phone"
-                                    type="tel"
-                                    required
-                                    inputMode="tel"
-                                    placeholder="0917 123 4567"
-                                    value={data.phone}
-                                    onChange={(e) =>
-                                        setData('phone', e.target.value)
-                                    }
-                                    className={control}
-                                />
-                            </Field>
+                            <div className="mt-3">
+                                <label
+                                    htmlFor="phone"
+                                    className="mb-1.5 block text-sm font-medium text-foreground"
+                                >
+                                    Mobile number
+                                </label>
+                                <div className="relative">
+                                    <input
+                                        id="phone"
+                                        type="tel"
+                                        required
+                                        inputMode="tel"
+                                        placeholder="0917 123 4567"
+                                        value={data.phone}
+                                        onChange={(e) => {
+                                            setClientPicked(false);
+                                            setData('phone', e.target.value);
+                                        }}
+                                        className={cn(control, 'pr-8')}
+                                    />
+                                    {canSearchClients &&
+                                        !clientPicked &&
+                                        suggestions.length > 0 && (
+                                            <div className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden border border-border bg-background shadow-lg">
+                                                {suggestions.map((s) => (
+                                                    <button
+                                                        key={s.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setClientPicked(
+                                                                true,
+                                                            );
+                                                            setData(
+                                                                'first_name',
+                                                                s.name.split(
+                                                                    ' ',
+                                                                )[0] || '',
+                                                            );
+                                                            setData(
+                                                                'last_name',
+                                                                s.name
+                                                                    .split(' ')
+                                                                    .slice(1)
+                                                                    .join(
+                                                                        ' ',
+                                                                    ) || '',
+                                                            );
+                                                        }}
+                                                        className="w-full px-3 py-2 text-left text-sm transition-colors hover:bg-plum/10"
+                                                    >
+                                                        <span className="font-medium">
+                                                            {s.name}
+                                                        </span>
+                                                        <span className="block text-xs text-muted-foreground">
+                                                            {s.phone ??
+                                                                'Phone not on file'}
+                                                        </span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                </div>
+                            </div>
                             <Field
                                 label="Email"
                                 htmlFor="email"

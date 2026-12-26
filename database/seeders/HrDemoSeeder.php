@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Approval;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Employee;
@@ -19,59 +20,79 @@ use Illuminate\Database\Seeder;
 class HrDemoSeeder extends Seeder
 {
     /**
-     * email, name, position, department, salary, allowance, hired
+     * The fictional roster. New people go at the end: the employee number
+     * comes from the position in this list.
+     *
+     * email, name, position, department, salary, allowance, hired, branch
      *
      * @var array<int, array<int, mixed>>
      */
     private const STAFF = [
-        ['admin@patrice.test', 'Isabel Montenegro', 'Clinic Director', 'Management', 95000, 8000, '2019-03-04'],
-        ['owner@patrice.test', 'RafaelSantiago', 'Owner', 'Management', 120000, 10000, '2018-01-15'],
-        ['reception@patrice.test', 'Joanna Dizon', 'Front Desk Supervisor', 'Front Desk', 38000, 2500, '2021-06-01'],
-        [null, 'Camille Rivera', 'Registered Nurse', 'Clinic', 34000, 1500, '2022-02-14'],
-        [null, 'Trisha Navarro', 'Aesthetician', 'Clinic', 32000, 1200, '2023-09-01'],
-        [null, 'Marco Villanueva', 'Therapist', 'Clinic', 45000, 2000, '2020-11-09'],
-        [null, 'Grace Lim', 'Head Aesthetician', 'Clinic', 52000, 3000, '2019-08-19'],
-        [null, 'Dr. Adrian Santos', 'Aesthetic Physician', 'Clinic', 145000, 12000, '2018-05-07'],
-        [null, 'Dr. Maya Navarro', 'Wellness Physician', 'Clinic', 128000, 10000, '2020-10-12'],
-        [null, 'Dr. Sofia Reyes', 'Medical Director', 'Clinic', 165000, 15000, '2017-01-23'],
+        ['admin@aestheticclinic.test', 'Clara Villanueva', 'HR & Operations Lead', 'HR', 45000, 2500, '2024-03-01', 'makati'],
+        ['owner@aestheticclinic.test', 'Isabel Montenegro', 'Owner', 'Management', 120000, 10000, '2018-01-15', 'makati'],
+        ['reception@aestheticclinic.test', 'Joanna Dizon', 'Receptionist', 'Front Desk', 20000, 1000, '2023-06-01', 'cebu'],
+        [null, 'Paolo Garcia', 'Registered Nurse', 'Clinic', 34000, 1500, '2022-02-14', 'bgc'],
+        [null, 'Bea Salvador', 'Registered Nurse / Branch Manager', 'Clinic', 42000, 2500, '2021-05-03', 'cebu'],
+        [null, 'Carla Mendoza', 'Medical Aesthetician', 'Clinic', 30000, 1200, '2022-08-01', 'cebu'],
+        [null, 'Trina Bautista', 'Senior Facialist', 'Clinic', 26000, 1200, '2021-09-15', 'cebu'],
+        [null, 'Lia Fernandez', 'Junior Facialist', 'Clinic', 20000, 800, '2024-01-08', 'cebu'],
+        [null, 'Rica Aquino', 'Junior Facialist', 'Clinic', 20000, 800, '2024-06-03', 'makati'],
+        [null, 'Kim Lopez', 'Registered Nurse', 'Clinic', 32000, 1500, '2025-11-03', 'alabang'],
+        [null, 'Dana Ramos', 'Senior Facialist', 'Clinic', 26000, 1200, '2025-11-03', 'alabang'],
+        [null, 'Nina Cruz', 'Facialist', 'Clinic', 22000, 1000, '2023-02-01', 'bgc'],
+        [null, 'Grace Tan', 'Facialist', 'Clinic', 22000, 1000, '2023-02-01', 'makati'],
+        [null, 'Dr. Maya Reyes', 'Medical Director, Dermatologist', 'Clinic', 150000, 8000, '2019-03-04', 'makati'],
+        [null, 'Dr. Adrian Lim', 'Aesthetic Physician', 'Clinic', 110000, 5000, '2021-07-12', 'bgc'],
+        [null, 'Dr. Sofia Navarro', 'Aesthetic Physician', 'Clinic', 110000, 5000, '2022-01-10', 'cebu'],
     ];
 
     /** Everyone who treats clients, doctors included (plan.md §28). */
     private const CLINICIANS = [
-        'Dr. Adrian Santos',
-        'Dr. Maya Navarro',
-        'Dr. Sofia Reyes',
-        'Camille Rivera',
-        'Trisha Navarro',
-        'Marco Villanueva',
-        'Grace Lim',
+        'Bea Salvador',
+        'Paolo Garcia',
+        'Kim Lopez',
+        'Carla Mendoza',
+        'Trina Bautista',
+        'Dana Ramos',
+        'Lia Fernandez',
+        'Rica Aquino',
+        'Nina Cruz',
+        'Grace Tan',
+        'Dr. Maya Reyes',
+        'Dr. Adrian Lim',
+        'Dr. Sofia Navarro',
     ];
 
     /** @var array<string, string> */
     private const CREDENTIALS = [
-        'Dr. Adrian Santos' => 'MD, Lic. 18000',
-        'Dr. Maya Navarro' => 'MD, Lic. 18411',
-        'Dr. Sofia Reyes' => 'MD, FAAD, Lic. 17976',
-        'Camille Rivera' => 'RN, Lic. 44120',
-        'Trisha Navarro' => 'Aesthetician',
-        'Marco Villanueva' => 'PT, Lic. 30877',
-        'Grace Lim' => 'Aesthetician, Senior',
+        'Bea Salvador' => 'RN',
+        'Paolo Garcia' => 'RN',
+        'Kim Lopez' => 'RN',
+        'Dr. Maya Reyes' => 'MD, FPDS',
+        'Dr. Adrian Lim' => 'MD',
+        'Dr. Sofia Navarro' => 'MD',
+    ];
+
+    /** @var array<string, string> */
+    private const PHOTOS = [
+        'Dr. Maya Reyes' => '/media/photos/site/doctor-1.jpg',
+        'Dr. Adrian Lim' => '/media/photos/site/doctor-3.jpg',
+        'Dr. Sofia Navarro' => '/media/photos/site/doctor-2.jpg',
     ];
 
     public function run(): void
     {
         $credentials = self::CREDENTIALS;
         $organization = Organization::where('slug', config('clinic.organization'))->firstOrFail();
-        $branch = Branch::where('slug', 'makati')->firstOrFail();
-        $campus = Branch::where('slug', 'bgc')->first() ?? $branch;
+        $branches = Branch::pluck('id', 'slug');
         $reviewer = User::where('organization_id', $organization->id)->orderBy('id')->first();
 
-        foreach (self::STAFF as $index => [$email, $name, $position, $department, $salary, $allowance, $hired]) {
+        foreach (self::STAFF as $index => [$email, $name, $position, $department, $salary, $allowance, $hired, $at]) {
             $employee = Employee::updateOrCreate(
                 ['organization_id' => $organization->id, 'employee_no' => 'EMP-'.str_pad((string) ($index + 1), 4, '0', STR_PAD_LEFT)],
                 [
                     'user_id' => $email ? User::where('email', $email)->value('id') : null,
-                    'branch_id' => $index % 4 === 3 ? $campus->id : $branch->id,
+                    'branch_id' => $branches[$at] ?? $branches['cebu'],
                     'name' => $name,
                     'position' => $position,
                     'department' => $department,
@@ -86,18 +107,16 @@ class HrDemoSeeder extends Seeder
                         ? ($credentials[$name] ?? null)
                         : null,
                     'focus' => match ($name) {
-                        'Dr. Adrian Santos' => 'Injectables and laser',
-                        'Dr. Maya Navarro' => 'Wellness and hormones',
-                        'Dr. Sofia Reyes' => 'Medical dermatology',
-                        'Marco Villanueva' => 'Body and face contouring',
-                        'Trisha Navarro' => 'Facials and peels',
-                        'Camille Rivera' => 'Injections and wound care',
                         default => null,
                     },
-                ]
+                ] + (isset(self::PHOTOS[$name]) ? ['photo' => self::PHOTOS[$name]] : [])
             );
 
-            $this->clockIn($employee, 18);
+            // Made-up clock-ins for tests and the demo. A later deploy leaves
+            // existing staff alone, so kiosk punches are never overwritten.
+            if (app()->runningUnitTests() || (config('clinic.demo') && $employee->wasRecentlyCreated)) {
+                $this->clockIn($employee, 18);
+            }
         }
 
         // A clinic puts its clinicians on the website and keeps the rest behind
@@ -110,8 +129,13 @@ class HrDemoSeeder extends Seeder
         // from a customer.
         Employee::whereIn('name', self::CLINICIANS)->update(['show_on_site' => true]);
 
-        $nurse = Employee::where('name', 'Camille Rivera')->firstOrFail();
-        $therapist = Employee::where('name', 'Marco Villanueva')->firstOrFail();
+        // Dated from today, so the demo files them once, not on every deploy.
+        if (! app()->runningUnitTests() && (! config('clinic.demo') || LeaveRequest::where('organization_id', $organization->id)->exists())) {
+            return;
+        }
+
+        $nurse = Employee::where('name', 'Paolo Garcia')->firstOrFail();
+        $therapist = Employee::where('name', 'Nina Cruz')->firstOrFail();
 
         LeaveRequest::updateOrCreate(
             ['employee_id' => $nurse->id, 'from_date' => now()->subDays(6)->toDateString()],
@@ -127,7 +151,7 @@ class HrDemoSeeder extends Seeder
             ]
         );
 
-        LeaveRequest::updateOrCreate(
+        $trip = LeaveRequest::updateOrCreate(
             ['employee_id' => $therapist->id, 'from_date' => now()->addDays(9)->toDateString()],
             [
                 'organization_id' => $organization->id,
@@ -137,6 +161,12 @@ class HrDemoSeeder extends Seeder
                 'reason' => 'Family trip.',
                 'status' => 'pending',
             ]
+        );
+
+        // Filed the way the office files it: the leave and its approval together.
+        Approval::firstOrCreate(
+            ['type' => 'leave', 'subject_type' => LeaveRequest::class, 'subject_id' => $trip->id],
+            ['organization_id' => $organization->id, 'summary' => $trip->summary(), 'requested_by' => $therapist->user_id ?? $reviewer->id],
         );
     }
 
@@ -151,7 +181,8 @@ class HrDemoSeeder extends Seeder
                 $in = '09:'.str_pad((string) mt_rand(0, 20), 2, '0', STR_PAD_LEFT);
                 $late = $overtime % 5 === 0;
                 $out = $late ? '19:00' : '18:00';
-                $minutes = (strtotime($out) - strtotime($in)) / 60;
+                // Nine hours at the clinic is eight of work after the lunch hour.
+                $minutes = (strtotime($out) - strtotime($in)) / 60 - 60;
 
                 Attendance::updateOrCreate(
                     ['employee_id' => $employee->id, 'work_date' => $cursor->toDateString()],
@@ -160,6 +191,7 @@ class HrDemoSeeder extends Seeder
                         'time_in' => $in,
                         'time_out' => $out,
                         'minutes' => (int) $minutes,
+                        'break_minutes' => 60,
                         'overtime_minutes' => (int) max(0, $minutes - 480),
                     ]
                 );

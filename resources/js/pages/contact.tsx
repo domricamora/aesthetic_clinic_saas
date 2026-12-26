@@ -1,6 +1,8 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { CSSProperties, FormEvent } from 'react';
-import { useReveal } from '@/lib/site';
+import { BranchHours } from '@/components/site/branch-hours';
+import PageHead from '@/components/site/page-head';
+import { openingLabel, useReveal } from '@/lib/site';
 import { book, legal } from '@/routes';
 import leads from '@/routes/leads';
 import type { Branch } from '@/types/site';
@@ -16,7 +18,7 @@ const input =
     'h-12 w-full border border-input bg-background px-4 text-sm outline-none transition-colors duration-150 focus:border-violet aria-invalid:border-destructive';
 
 export default function Contact({ branches, treatments }: Props) {
-    const { clinic } = usePage().props;
+    const { clinic, mediaUrl } = usePage().props;
     useReveal();
 
     const form = useForm({
@@ -44,36 +46,28 @@ export default function Contact({ branches, treatments }: Props) {
                 />
             </Head>
 
-            <section className="on-dark bg-plum px-4 pt-16 pb-14 text-white sm:px-8 lg:px-12 lg:pt-24">
-                <p className="text-xs tracking-[0.2em] text-gold uppercase">
-                    Contact
-                </p>
-                <h1 className="mt-4 max-w-4xl text-5xl leading-[1.05] sm:text-7xl">
-                    Talk to us before you{' '}
-                    <em className="text-gold">decide anything.</em>
-                </h1>
-                <p className="mt-6 max-w-2xl text-lg text-lilac">
-                    Call the branch, send a message, or book a consultation
-                    straight from the calendar. A clinician answers clinical
-                    questions; the front desk handles everything else.
-                </p>
-                <div className="mt-10 flex flex-wrap items-center gap-6 text-sm">
+            <PageHead
+                title="Talk to us before you decide anything."
+                lede="Call the branch, send a message, or book a consultation straight from the calendar. A clinician answers clinical questions; the front desk handles everything else."
+                image={`${mediaUrl}/site/reception.jpg`}
+            >
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                     <a
                         href={`tel:${clinic.contact.phone.replace(/\s/g, '')}`}
-                        className="text-white hover:text-gold"
+                        className="menu-link"
                     >
                         {clinic.contact.phone}
                     </a>
                     <a
                         href={`mailto:${clinic.contact.email}`}
-                        className="text-white hover:text-gold"
+                        className="menu-link"
                     >
                         {clinic.contact.email}
                     </a>
                 </div>
-            </section>
+            </PageHead>
 
-            <section className="grid gap-12 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:px-12 lg:py-20">
+            <section className="gutter grid gap-12 py-16 lg:grid-cols-12 lg:py-20">
                 <div className="lg:col-span-5">
                     <h2 data-reveal className="text-3xl sm:text-4xl">
                         Send us a message
@@ -225,7 +219,7 @@ export default function Contact({ branches, treatments }: Props) {
                                 I agree to the{' '}
                                 <Link
                                     href={legal('privacy-policy').url}
-                                    className="text-violet underline-offset-4 hover:underline"
+                                    className="text-rose-ink underline-offset-4 hover:underline"
                                 >
                                     privacy policy
                                 </Link>{' '}
@@ -265,19 +259,21 @@ export default function Contact({ branches, treatments }: Props) {
                                         />
                                     )}
                                     <div>
+                                        {/* City or province, mall, address, phone (owner's format). */}
                                         <h3 className="text-2xl">
-                                            {branch.name}
+                                            {branch.city}
                                         </h3>
-                                        <p className="mt-2 text-sm text-muted-foreground">
-                                            {[branch.address, branch.city]
-                                                .filter(Boolean)
-                                                .join(', ')}
+                                        <p className="mt-1 font-medium">
+                                            {branch.name}
+                                        </p>
+                                        <p className="mt-1 text-sm text-muted-foreground">
+                                            {branch.address}
                                         </p>
                                         {branch.phone && (
                                             <p className="mt-2 text-sm">
                                                 <a
                                                     href={`tel:${branch.phone.replace(/\s/g, '')}`}
-                                                    className="text-violet underline-offset-4 hover:underline"
+                                                    className="text-rose-ink underline-offset-4 hover:underline"
                                                 >
                                                     {branch.phone}
                                                 </a>
@@ -287,42 +283,33 @@ export default function Contact({ branches, treatments }: Props) {
                                             <p className="mt-1 text-sm">
                                                 <a
                                                     href={`mailto:${branch.email}`}
-                                                    className="text-violet underline-offset-4 hover:underline"
+                                                    className="text-rose-ink underline-offset-4 hover:underline"
                                                 >
                                                     {branch.email}
                                                 </a>
                                             </p>
                                         )}
-                                        {branch.hours && (
-                                            <dl className="mt-4 divide-y divide-border border-y border-border text-sm">
-                                                {Object.entries(
-                                                    branch.hours,
-                                                ).map(([day, hours]) => (
-                                                    <div
-                                                        key={day}
-                                                        className="flex justify-between gap-4 py-2"
-                                                    >
-                                                        <dt className="text-muted-foreground">
-                                                            {day}
-                                                        </dt>
-                                                        <dd>{hours}</dd>
-                                                    </div>
-                                                ))}
-                                            </dl>
-                                        )}
+                                        <BranchHours
+                                            branch={branch}
+                                            className="mt-4"
+                                        />
                                         <div className="mt-5 flex flex-wrap gap-4 text-sm">
-                                            <Link
-                                                href={`${book().url}?branch=${branch.slug}`}
-                                                className="press inline-flex items-center gap-2 bg-plum px-5 py-2.5 text-sm font-medium text-white hover:bg-plum-deep"
-                                            >
-                                                Book at {branch.name}
-                                            </Link>
+                                            {!openingLabel(branch) &&
+                                                branch.online_booking !==
+                                                    false && (
+                                                    <Link
+                                                        href={`${book().url}?branch=${branch.slug}`}
+                                                        className="press inline-flex items-center gap-2 bg-plum px-5 py-2.5 text-sm font-medium text-white hover:bg-plum-deep"
+                                                    >
+                                                        Book at {branch.name}
+                                                    </Link>
+                                                )}
                                             {branch.map_url && (
                                                 <a
                                                     href={branch.map_url}
                                                     target="_blank"
                                                     rel="noreferrer"
-                                                    className="self-center text-violet underline-offset-4 hover:underline"
+                                                    className="self-center text-rose-ink underline-offset-4 hover:underline"
                                                 >
                                                     Directions
                                                 </a>

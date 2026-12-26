@@ -1,152 +1,80 @@
-import { Head, Link } from '@inertiajs/react';
-import { ArrowRight } from 'lucide-react';
-import type { CSSProperties } from 'react';
-import { formatDuration, formatPrice, useReveal } from '@/lib/site';
-import { book } from '@/routes';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { OfferBrowser } from '@/components/site/offer-browser';
+import type { Thumb } from '@/components/site/offer-browser';
+import PageHead from '@/components/site/page-head';
+import packageRoutes from '@/routes/packages';
 import treatmentRoutes from '@/routes/treatments';
 import type { Category } from '@/types/site';
 
+/**
+ * The service menu as collapsible category panels of thumbnails.
+ */
 export default function TreatmentsIndex({
     categories,
 }: {
     categories: Category[];
 }) {
-    useReveal();
+    const { mediaUrl } = usePage().props;
+    const items: Thumb[] = categories.flatMap((c, order) =>
+        (c.treatments ?? []).map((t) => {
+            const price = t.promo_price ?? t.price;
+
+            return {
+                key: `service-${t.id}`,
+                name: t.name,
+                image: t.image,
+                price: price > 0 ? price : null,
+                popularity: t.popularity,
+                kind: 'Service',
+                group: c.name,
+                groupSlug: c.slug,
+                groupOrder: order,
+                search: `${t.summary ?? ''} ${t.subcategory ?? ''}`,
+                href: treatmentRoutes.show(t.slug).url,
+            };
+        }),
+    );
+    const pills = [
+        ...new Map(items.map((i) => [i.groupSlug, i] as const)).values(),
+    ].sort((a, b) => a.groupOrder - b.groupOrder);
 
     return (
         <>
             <Head title="Treatments and prices">
                 <meta
                     name="description"
-                    content="Facial treatments, injectables, body, hair, wellness and makeup services with prices, session times and what to expect."
+                    content="Facials, gluta drips, injectables, skin boosters, lifting, laser, slimming and semi-permanent makeup, and packages, with prices, session times and what to expect."
                 />
             </Head>
 
-            <section className="on-dark bg-plum px-4 pt-16 pb-14 text-white sm:px-8 lg:px-12 lg:pt-24">
-                <h1 className="max-w-3xl text-5xl leading-[1.05] sm:text-7xl">
-                    Treatments, <em className="text-gold">priced plainly.</em>
-                </h1>
-                <p className="mt-6 max-w-xl text-lg text-lilac">
-                    Every price below is the starting price for one session.
-                    Your doctor confirms the plan and total before anything
-                    begins.
-                </p>
+            <PageHead
+                title="Treatments, priced plainly."
+                lede="Compare treatments by category, search the menu or set a price range. Services marked on consultation are quoted at your visit, with the plan and total agreed before anything begins."
+                image={`${mediaUrl}/site/texture.jpg`}
+            >
+                <Link
+                    href={packageRoutes.index().url}
+                    className="press btn btn-outline"
+                >
+                    Browse packages
+                </Link>
                 <nav
                     aria-label="Categories"
-                    className="mt-10 flex flex-wrap gap-2"
+                    className="mt-6 flex flex-wrap gap-x-5 gap-y-2"
                 >
-                    {categories.map((c) => (
+                    {pills.map((p) => (
                         <a
-                            key={c.id}
-                            href={`#${c.slug}`}
-                            className="press border border-white/25 px-4 py-2 text-sm hover:border-gold hover:text-gold"
+                            key={p.groupSlug}
+                            href={`#${p.groupSlug}`}
+                            className="menu-link"
                         >
-                            {c.name}
+                            {p.group}
                         </a>
                     ))}
                 </nav>
-            </section>
+            </PageHead>
 
-            {categories.map((c, ci) => (
-                <section
-                    key={c.id}
-                    id={c.slug}
-                    className={
-                        ci % 2
-                            ? 'scroll-mt-20 bg-mist'
-                            : 'scroll-mt-20 bg-white'
-                    }
-                >
-                    <div className="grid gap-10 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:px-12 lg:py-20">
-                        <div className="lg:col-span-4">
-                            <h2 data-reveal className="text-4xl sm:text-5xl">
-                                {c.name}
-                            </h2>
-                            <p className="mt-4 max-w-sm text-muted-foreground">
-                                {c.description}
-                            </p>
-                            {c.image && (
-                                <img
-                                    src={c.image}
-                                    alt=""
-                                    loading="lazy"
-                                    className="mt-8 hidden aspect-[4/5] w-full max-w-sm object-cover lg:block"
-                                />
-                            )}
-                        </div>
-                        <ul className="divide-y divide-border border-y border-border lg:col-span-8">
-                            {c.treatments?.map((t, i) => (
-                                <li
-                                    key={t.id}
-                                    data-reveal
-                                    style={{ '--i': i } as CSSProperties}
-                                    className="group grid grid-cols-[5rem_1fr] gap-5 py-6 sm:grid-cols-[7rem_1fr_auto] sm:items-center"
-                                >
-                                    <Link
-                                        href={treatmentRoutes.show(t.slug).url}
-                                        className="block aspect-square overflow-hidden bg-lilac"
-                                        tabIndex={-1}
-                                    >
-                                        {t.image && (
-                                            <img
-                                                src={t.image}
-                                                alt=""
-                                                loading="lazy"
-                                                className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                                            />
-                                        )}
-                                    </Link>
-                                    <div>
-                                        <h3 className="text-2xl">
-                                            <Link
-                                                href={
-                                                    treatmentRoutes.show(t.slug)
-                                                        .url
-                                                }
-                                                className="hover:text-violet"
-                                            >
-                                                {t.name}
-                                            </Link>
-                                        </h3>
-                                        <p className="mt-1 text-sm text-muted-foreground">
-                                            {t.summary}
-                                        </p>
-                                        <p className="numerals mt-2 text-xs text-muted-foreground">
-                                            {formatDuration(t.duration_minutes)}{' '}
-                                            · {t.recommended_sessions}
-                                        </p>
-                                    </div>
-                                    <div className="numerals col-span-2 flex items-center justify-between gap-6 sm:col-span-1 sm:flex-col sm:items-end">
-                                        <p className="text-right">
-                                            <span className="font-display text-3xl">
-                                                {formatPrice(
-                                                    t.promo_price ?? t.price,
-                                                )}
-                                            </span>
-                                            {t.promo_price && (
-                                                <s className="ml-2 text-sm text-muted-foreground">
-                                                    {formatPrice(t.price)}
-                                                </s>
-                                            )}
-                                        </p>
-                                        <Link
-                                            href={
-                                                book({
-                                                    query: { treatment: t.id },
-                                                }).url
-                                            }
-                                            className="press inline-flex items-center gap-1.5 text-sm font-medium text-violet hover:text-plum"
-                                        >
-                                            Book{' '}
-                                            <ArrowRight className="size-4" />
-                                        </Link>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </section>
-            ))}
+            <OfferBrowser items={items} noun="treatments" />
         </>
     );
 }

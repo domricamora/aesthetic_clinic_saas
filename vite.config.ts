@@ -4,23 +4,22 @@ import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
+    // This app is served from `/glutarepubliq/public` in local WAMP and may
+    // live below a path prefix elsewhere. Relative chunk URLs keep Vite's
+    // module-preload requests under the same base path as Laravel's @vite tags.
+    base: './',
     plugins: lazyPlugins(() => [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: true,
-            fonts: [
-                bunny('Bodoni Moda', {
-                    weights: [400, 500, 600],
-                    styles: ['normal', 'italic'],
-                }),
-                bunny('Jost', {
-                    weights: [400, 500, 600],
-                }),
-            ],
+            // No font loader here: the site's fonts (Geist, Noto Serif Display)
+            // are self-hosted through app.css. The starter kit's preloaded
+            // Pinyon Script, Bodoni Moda and Jost were unused, and on the live
+            // site they held up the real fonts, so text first painted in a
+            // fallback face.
         }),
         inertia(),
         react(),
@@ -54,6 +53,9 @@ export default defineConfig({
             'resources/js/components/ui/*',
             'resources/js/routes/**',
             'resources/js/wayfinder/**',
+            'docs/manual/**',
+            // Playwright CLI output (audit scripts, page snapshots), not app source.
+            '.playwright-cli/**',
         ],
         options: {
             denyWarnings: true,
@@ -72,6 +74,9 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            'resources/views/vendor/mail/**',
+            'docs/manual/**',
+            '.playwright-cli/**',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

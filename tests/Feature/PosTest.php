@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\Product;
@@ -14,41 +15,19 @@ beforeEach(function () {
     $this->seed(DatabaseSeeder::class);
 });
 
-function till(): User
-{
-    return User::where('email', 'reception@patrice.test')->firstOrFail();
-}
-
-function facial(): Treatment
-{
-    return Treatment::where('slug', 'hydra-facial')->firstOrFail();
-}
-
-function balm(): Product
-{
-    return Product::where('slug', 'cleansing-balm-100ml')->firstOrFail();
-}
-
 /** Units of a product on the shelf of the branch the till is selling at. */
-function onHandAtMakati(Product $product): int
+function onHandAtCebu(Product $product): int
 {
     return (int) ProductStock::where('product_id', $product->id)
-        ->where('branch_id', Branch::where('slug', 'makati')->value('id'))
+        ->where('branch_id', Branch::where('slug', 'cebu')->value('id'))
         ->value('on_hand');
 }
 
-/** A treatment on promotion sells at the promo price, not the list price. */
-function facialPrice(): float
-{
-    $treatment = facial();
-
-    return (float) ($treatment->promo_price ?: $treatment->price);
-}
 /** The payload the register posts: a cart, a payment and who it is for. */
 function ringUp(array $overrides = []): array
 {
     return array_merge([
-        'branch_id' => Branch::where('slug', 'makati')->value('id'),
+        'branch_id' => Branch::where('slug', 'cebu')->value('id'),
         'items' => [['kind' => 'service', 'id' => facial()->id, 'quantity' => 1]],
         'discount_type' => 'none',
         'method' => 'cash',
@@ -57,7 +36,7 @@ function ringUp(array $overrides = []): array
 
 it('rings up a sale priced from the catalogue', function () {
     $product = balm();
-    $stockBefore = onHandAtMakati($product);
+    $stockBefore = onHandAtCebu($product);
 
     $response = $this->actingAs(till())->post('/admin/pos', ringUp([
         'items' => [
@@ -75,7 +54,7 @@ it('rings up a sale priced from the catalogue', function () {
         ->and($sale->balance)->toBe(0.0)
         ->and($sale->status)->toBe('paid')
         ->and($sale->client_name)->toBe('Ana Reyes')
-        ->and($sale->user->email)->toBe('reception@patrice.test')
+        ->and($sale->user->email)->toBe('reception@aestheticclinic.test')
         ->and($sale->items)->toHaveCount(2)
         ->and($sale->payments)->toHaveCount(1)
         ->and($sale->payments->first()->method)->toBe('cash')
@@ -84,7 +63,7 @@ it('rings up a sale priced from the catalogue', function () {
     $response->assertRedirect(route('admin.pos.sales.show', $sale));
 
     // Two balms left the shelf.
-    expect(onHandAtMakati($product))->toBe($stockBefore - 2);
+    expect(onHandAtCebu($product))->toBe($stockBefore - 2);
 });
 
 it('ignores prices sent by the browser', function () {
@@ -107,7 +86,7 @@ it('applies a percentage discount and never goes below zero', function () {
     expect($sale->discount_amount)->toBe(round(facialPrice() * 0.1, 2))
         ->and($sale->total)->toBe($expected);
 
-    $this->actingAs(till())->post('/admin/pos', ringUp([
+    $this->actingAs(counterOwner())->post('/admin/pos', ringUp([
         'discount_type' => 'fixed',
         'discount_value' => 999999,
     ]))->assertRedirect();
@@ -144,13 +123,13 @@ it('keeps the change on cash and never overcharges a card', function () {
 
 it('will not sell more than the stock on hand', function () {
     $this->actingAs(till())->post('/admin/pos', ringUp([
-        'items' => [['kind' => 'product', 'id' => balm()->id, 'quantity' => onHandAtMakati(balm()) + 1]],
+        'items' => [['kind' => 'product', 'id' => balm()->id, 'quantity' => onHandAtCebu(balm()) + 1]],
     ]))->assertSessionHasErrors('items');
 
-    $before = onHandAtMakati(balm());
+    $before = onHandAtCebu(balm());
 
     expect(Sale::withoutGlobalScopes()->count())->toBe(0);
-    expect(onHandAtMakati(balm()))->toBe($before);
+    expect(onHandAtCebu(balm()))->toBe($before);
 });
 
 it('refuses an empty cart and an unknown item', function () {
@@ -168,10 +147,10 @@ it('refunds part of a sale, returns the stock and shows the balance', function (
 
     $sale = Sale::withoutGlobalScopes()->sole();
     $product = balm();
-    $stockAfterSale = onHandAtMakati($product);
+    $stockAfterSale = onHandAtCebu($product);
     $outstanding = round($sale->total - 2000, 2);
 
-    $this->actingAs(till())
+    $this->actingAs(counterOwner())
         ->post("/admin/pos/sales/{$sale->id}/refund", [
             'amount' => 1000,
             'method' => 'cash',
@@ -184,11 +163,11 @@ it('refunds part of a sale, returns the stock and shows the balance', function (
         ->and($sale->payments)->toHaveCount(2)
         ->and($sale->payments->last()->type)->toBe('refund')
         ->and($sale->payments->last()->amount)->toBe(-1000.0)
-        ->and(onHandAtMakati($product))->toBe($stockAfterSale + 2);
+        ->and(onHandAtCebu($product))->toBe($stockAfterSale + 2);
 
     // A refund can never exceed the money that was actually taken, so a deposit
     // left behind cannot be refunded into the negative.
-    $this->actingAs(till())->post("/admin/pos/sales/{$sale->id}/refund", [
+    $this->actingAs(counterOwner())->post("/admin/pos/sales/{$sale->id}/refund", [
         'amount' => $outstanding + 100000,
         'method' => 'cash',
         'reason' => 'Over the top.',
@@ -205,9 +184,9 @@ it('refunds a fully paid sale, which is the common case at the counter', functio
 
     $sale = Sale::withoutGlobalScopes()->sole();
     $product = balm();
-    $stockAfterSale = onHandAtMakati($product);
+    $stockAfterSale = onHandAtCebu($product);
 
-    $this->actingAs(till())
+    $this->actingAs(counterOwner())
         ->post("/admin/pos/sales/{$sale->id}/refund", [
             'amount' => 1000,
             'method' => 'gcash',
@@ -218,10 +197,10 @@ it('refunds a fully paid sale, which is the common case at the counter', functio
     expect($sale->amount_paid)->toBe(round((float) balm()->price - 1000, 2))
         ->and($sale->status)->toBe('partial')
         ->and($sale->balance)->toBe(1000.0)
-        ->and(onHandAtMakati($product))->toBe($stockAfterSale + 1);
+        ->and(onHandAtCebu($product))->toBe($stockAfterSale + 1);
 
     // Handing back the rest of a paid sale leaves it settled and marked refunded.
-    $this->actingAs(till())
+    $this->actingAs(counterOwner())
         ->post("/admin/pos/sales/{$sale->id}/refund", [
             'amount' => 1000,
             'method' => 'gcash',
@@ -232,7 +211,7 @@ it('refunds a fully paid sale, which is the common case at the counter', functio
         ->and($sale->fresh()->status)->toBe('refunded');
 
     // A second refund finds nothing left to give back.
-    $this->actingAs(till())
+    $this->actingAs(counterOwner())
         ->post("/admin/pos/sales/{$sale->id}/refund", [
             'amount' => 100,
             'method' => 'gcash',
@@ -245,7 +224,7 @@ it('shows the register, the day list and the receipt to staff with the permissio
             ->has('services')
             ->has('products')
             ->has('methods', 6)
-            ->where('branch_id', Branch::where('slug', 'makati')->value('id')));
+            ->where('branch_id', Branch::where('slug', 'cebu')->value('id')));
 
     $this->actingAs(till())->post('/admin/pos', ringUp())->assertRedirect();
 
@@ -290,4 +269,42 @@ it('needs a reason for a refund and a real method for a sale', function () {
     $this->actingAs(till())->post("/admin/pos/sales/{$sale->id}/refund", [
         'amount' => 10, 'method' => 'cash', 'reason' => '',
     ])->assertSessionHasErrors('reason');
+});
+
+it('sells a price-list line, an area or a package, at its listed price', function () {
+    $hifu = Treatment::where('slug', '9d-hifu')->firstOrFail();
+    $drip = Treatment::where('slug', 'gluta-drip-bronze')->firstOrFail();
+
+    $tiles = collect($this->actingAs(till())->get('/admin/pos')->viewData('page')['props']['services']);
+    expect($tiles->firstWhere('name', '9D HIFU (Face & Neck)'))->toMatchArray(['id' => $hifu->id, 'price' => 7000, 'option' => 'Face & Neck'])
+        ->and($tiles->where('id', $drip->id)->pluck('option')->filter()->values()->all())->toBe(['5+1 package', '10+3 package']);
+
+    $this->post('/admin/pos', ringUp(['items' => [
+        ['kind' => 'service', 'id' => $hifu->id, 'option' => 'Face & Neck', 'quantity' => 1],
+        ['kind' => 'service', 'id' => $drip->id, 'option' => '5+1 package', 'quantity' => 1],
+    ]]))->assertRedirect();
+
+    $sale = Sale::latest('id')->firstOrFail();
+    expect((float) $sale->total)->toBe(10699.0)
+        ->and($sale->items()->pluck('description')->all())->toContain('9D HIFU (Face & Neck)', 'Bronze Gluta Drip (5+1 package)');
+
+    // The price comes from the catalogue: an unknown line is refused.
+    $this->post('/admin/pos', ringUp(['items' => [['kind' => 'service', 'id' => $hifu->id, 'option' => 'Whole body', 'quantity' => 1]]]))
+        ->assertSessionHasErrors('items');
+});
+
+it('builds a client record from the sales and visits linked to a lead', function () {
+    $lead = Lead::create(['organization_id' => till()->organization_id, 'first_name' => 'Ana', 'last_name' => 'Reyes', 'source' => 'walk_in', 'stage' => 'customer']);
+
+    $this->actingAs(counterOwner())->post('/admin/pos', ringUp(['lead_id' => $lead->id]))->assertRedirect();
+
+    $this->get("/admin/leads/{$lead->id}")->assertInertia(fn ($page) => $page
+        ->where('record.purchases', 1)
+        ->where('record.spend', fn ($v) => abs($v - facialPrice()) < 0.01)
+        ->where('record.sales.0.items', facial()->name));
+
+    // Someone who works the leads but not the till sees the visits, not the money.
+    $marketer = User::factory()->create(['organization_id' => till()->organization_id]);
+    $marketer->assignRole('Marketing Manager');
+    $this->actingAs($marketer)->get("/admin/leads/{$lead->id}")->assertInertia(fn ($page) => $page->where('record', null));
 });

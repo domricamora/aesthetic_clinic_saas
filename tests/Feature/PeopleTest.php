@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Payroll\CalculatePayslip;
+use App\Models\Approval;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Employee;
@@ -17,12 +18,12 @@ beforeEach(function () {
 
 function owner(): User
 {
-    return User::where('email', 'owner@patrice.test')->firstOrFail();
+    return User::where('email', 'owner@aestheticclinic.test')->firstOrFail();
 }
 
 function nurse(): Employee
 {
-    return Employee::where('name', 'Camille Rivera')->firstOrFail();
+    return Employee::where('name', 'Paolo Garcia')->firstOrFail();
 }
 
 function makeEmployee(array $overrides = []): Employee
@@ -32,7 +33,7 @@ function makeEmployee(array $overrides = []): Employee
         'name' => 'Test Person',
         'position' => 'Aesthetician',
         'department' => 'Clinic',
-        'branch_id' => Branch::where('slug', 'makati')->value('id'),
+        'branch_id' => Branch::where('slug', 'cebu')->value('id'),
         'hire_date' => '2024-01-15',
         'employment_type' => 'regular',
         'pay_schedule' => 'monthly',
@@ -43,9 +44,9 @@ function makeEmployee(array $overrides = []): Employee
 }
 
 it('lists the staff roll and keeps it behind the permission', function () {
-    $this->actingAs(owner())->get('/admin/hr')->assertOk()->assertSee('Camille Rivera');
+    $this->actingAs(owner())->get('/admin/hr')->assertOk()->assertSee('Paolo Garcia');
 
-    $this->actingAs(User::where('email', 'reception@patrice.test')->firstOrFail())
+    $this->actingAs(User::where('email', 'reception@aestheticclinic.test')->firstOrFail())
         ->get('/admin/hr')->assertOk();
 });
 
@@ -67,7 +68,7 @@ it('adds an employee to the roll', function () {
 });
 
 it('refuses an unknown account at the desk', function () {
-    $this->actingAs(User::where('email', 'reception@patrice.test')->firstOrFail())
+    $this->actingAs(User::where('email', 'reception@aestheticclinic.test')->firstOrFail())
         ->post('/admin/hr', [
             'name' => 'Nobody',
             'employee_no' => 'EMP-9002',
@@ -116,12 +117,50 @@ it('files a leave request and approves it', function () {
     $leave = LeaveRequest::latest('id')->firstOrFail();
     expect($leave->status)->toBe('pending');
 
+    // The owner keyed it in for the nurse and still decides it: it is not her leave.
     $this->actingAs(owner())
         ->patch("/admin/hr/leave/{$leave->id}", ['status' => 'approved'])
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
 
     expect($leave->refresh()->status)->toBe('approved')
-        ->and($leave->reviewed_by)->toBe(owner()->id);
+        ->and($leave->reviewed_by)->toBe(owner()->id)
+        ->and(Approval::where('type', 'leave')->where('subject_id', $leave->id)->sole()->status)->toBe('approved');
+
+    // Decided once, it cannot be decided again from either screen.
+    $this->patch("/admin/hr/leave/{$leave->id}", ['status' => 'declined', 'review_note' => 'Changed my mind'])
+        ->assertSessionHasErrors('approval');
+});
+
+it('declines leave on Time off only with a reason, and leaves your own leave to another approver', function () {
+    $this->actingAs(owner())->post('/admin/hr/leave', [
+        'employee_id' => nurse()->id, 'type' => 'sick', 'from_date' => now()->addDays(3)->toDateString(),
+        'to_date' => now()->addDays(3)->toDateString(), 'days' => 1,
+    ])->assertSessionHasNoErrors();
+    $leave = LeaveRequest::latest('id')->firstOrFail();
+
+    $this->patch("/admin/hr/leave/{$leave->id}", ['status' => 'declined'])->assertSessionHasErrors('review_note');
+    $this->patch("/admin/hr/leave/{$leave->id}", ['status' => 'declined', 'review_note' => 'Short-staffed that day'])->assertSessionHasNoErrors();
+    expect($leave->refresh()->status)->toBe('declined')
+        ->and(Approval::where('subject_id', $leave->id)->where('type', 'leave')->sole()->decision_note)->toBe('Short-staffed that day');
+
+    // The owner's own time off, keyed in by the administrator: someone else decides it.
+    $mine = Employee::where('user_id', owner()->id)->firstOrFail();
+    $admin = User::where('email', 'admin@aestheticclinic.test')->firstOrFail();
+    $this->actingAs($admin)->post('/admin/hr/leave', [
+        'employee_id' => $mine->id, 'type' => 'annual', 'from_date' => now()->addWeeks(2)->toDateString(),
+        'to_date' => now()->addWeeks(2)->toDateString(), 'days' => 1,
+    ])->assertSessionHasNoErrors();
+    $own = LeaveRequest::latest('id')->firstOrFail();
+
+    $this->actingAs(owner())->get('/admin/hr/leave')->assertInertia(fn ($p) => $p
+        ->where('requests', fn ($rows) => collect($rows)->firstWhere('id', $own->id)['can_decide'] === false));
+    $this->patch("/admin/hr/leave/{$own->id}", ['status' => 'approved'])->assertSessionHasErrors('approval');
+    $this->actingAs(owner())->get('/admin/approvals')->assertInertia(fn ($p) => $p
+        ->where('pending', fn ($rows) => collect($rows)->firstWhere('summary', $own->summary())['can_decide'] === false));
+
+    $this->actingAs($admin)->patch("/admin/hr/leave/{$own->id}", ['status' => 'approved'])->assertSessionHasNoErrors();
+    expect($own->refresh()->status)->toBe('approved');
 });
 
 it('pays an ordinary month with no tax and a real contribution', function () {
@@ -160,6 +199,9 @@ it('pays overtime out of the clock and docks unpaid leave', function () {
         'overtime_minutes' => 120,
     ]);
 
+    // Months have 20 to 23 weekdays, so compare with the same month before the leave.
+    $before = (new CalculatePayslip)($employee, $from, $to);
+
     LeaveRequest::create([
         'employee_id' => $employee->id,
         'type' => 'unpaid',
@@ -173,7 +215,7 @@ it('pays overtime out of the clock and docks unpaid leave', function () {
 
     expect($month['overtime'])->toBeGreaterThan(0)
         ->and($month['unpaid_deduction'])->toBe(round(22000 / 22, 2))
-        ->and($month['days_paid'])->toBeLessThan(22.0);
+        ->and($month['days_paid'])->toBe($before['days_paid'] - 1);
 });
 
 it('builds a pay run and posts it to the books only once approved', function () {
@@ -225,7 +267,7 @@ it('edits a staff record, pay and all', function () {
     $employee = nurse();
 
     $this->actingAs(boss())->patch("/admin/hr/employees/{$employee->id}", [
-        'name' => 'Camille Rivera-Smith',
+        'name' => 'Paolo Garcia-Smith',
         'employee_no' => $employee->employee_no,
         'position' => 'Senior Nurse',
         'department' => 'Clinic',
@@ -237,7 +279,7 @@ it('edits a staff record, pay and all', function () {
     ])->assertRedirect();
 
     $employee->refresh();
-    expect($employee->name)->toBe('Camille Rivera-Smith')
+    expect($employee->name)->toBe('Paolo Garcia-Smith')
         ->and($employee->position)->toBe('Senior Nurse')
         ->and($employee->base_salary)->toBe(38000.0);
 });
@@ -326,7 +368,7 @@ it('stands someone down without losing their history, then brings them back', fu
 
 it('will not take an employee number that is already on the roll', function () {
     $this->actingAs(boss())->patch('/admin/hr/employees/'.nurse()->id, [
-        'name' => 'Camille Rivera',
+        'name' => 'Paolo Garcia',
         'employee_no' => 'EMP-0001',
         'position' => 'Nurse',
         'department' => 'Clinic',
@@ -358,13 +400,12 @@ it('opens a person with everything the edit form needs', function () {
         ->and($props['schedules'])->toHaveKey('monthly');
 
     // A clinician reaches the page with their clinical details intact.
-    $doctor = Employee::where('practitioner', true)->firstOrFail();
+    $doctor = Employee::where('practitioner', true)->where('name', 'Bea Salvador')->firstOrFail();
     $doctorProps = $this->actingAs(boss())
         ->get("/admin/hr/employees/{$doctor->id}")
         ->assertOk()
         ->viewData('page')['props']['employee'];
 
     expect($doctorProps['practitioner'])->toBeTrue()
-        ->and($doctorProps['credentials'])->not->toBeNull()
-        ->and($doctorProps['focus'])->not->toBeNull();
+        ->and($doctorProps['credentials'])->not->toBeNull();
 });

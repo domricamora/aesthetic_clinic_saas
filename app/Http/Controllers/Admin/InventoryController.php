@@ -10,11 +10,16 @@ use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductStock;
+use App\Models\SaleItem;
+use App\Models\StockDiscrepancy;
 use App\Models\Supplier;
+use App\Support\BranchAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,9 +40,7 @@ class InventoryController extends Controller
             'alert' => ['nullable', Rule::in(['expired', 'expiring', 'low', 'out'])],
         ]);
 
-        $branch = isset($filters['branch'])
-            ? Branch::findOrFail((int) $filters['branch'])
-            : Branch::orderBy('id')->firstOrFail();
+        $branch = BranchAccess::single($request, $filters['branch'] ?? null);
 
         $stocks = ProductStock::where('branch_id', $branch->id)->get()->keyBy('product_id');
         $batches = ProductBatch::where('branch_id', $branch->id)
@@ -51,7 +54,7 @@ class InventoryController extends Controller
             ->when($filters['q'] ?? null, fn (Builder $q, $term) => $q->where('name', 'like', "%{$term}%"))
             ->when($filters['category'] ?? null, fn (Builder $q, $category) => $q->where('category', $category))
             ->get()
-            ->map(fn (Product $product) => $this->row($product, $stocks, $batches));
+            ->map(fn (Product $product) => $this->row($product, $stocks, $batches, $branch));
 
         $alert = $filters['alert'] ?? null;
 
@@ -75,13 +78,131 @@ class InventoryController extends Controller
             'alerts' => [
                 'expired' => $rows->where('expired_units', '>', 0)->count(),
                 'expiring' => $rows->where('expiring_units', '>', 0)->count(),
-                'low' => ProductStock::where('branch_id', $branch->id)->where('on_hand', '>', 0)->whereColumn('on_hand', '<=', 'reorder_level')->count(),
+                'low' => ProductStock::where('branch_id', $branch->id)->where('on_hand', '>', 0)
+                    ->whereRaw('on_hand <= CASE WHEN reorder_level > 0 THEN reorder_level ELSE ? END', [(int) ($branch->low_stock_level ?? 0)])->count(),
                 'out' => ProductStock::where('branch_id', $branch->id)->where('on_hand', '<=', 0)->count(),
             ],
             'total_value' => round($rows->sum('value'), 2),
             'movements' => self::movements(12),
             'movement_types' => InventoryMovement::TYPES,
+            'shortfalls' => self::shortfalls($branch),
+            // From the nightly check (stock:reconcile): records that disagree, waiting on a count.
+            'discrepancies' => StockDiscrepancy::where('branch_id', $branch->id)->whereNull('resolved_at')->with('product:id,name')->get()
+                ->map(fn (StockDiscrepancy $d) => [
+                    'id' => $d->id,
+                    'product_id' => $d->product_id,
+                    'product' => $d->product?->name,
+                    'on_hand' => $d->on_hand,
+                    'lots' => $d->lots,
+                    'ledger' => $d->ledger,
+                    'found' => $d->found_at->toDateString(),
+                ])->values(),
         ]);
+    }
+
+    /**
+     * Services rung up in the last 30 days whose recipe the branch's records
+     * could not cover. The client was served, so the sale went through; the
+     * shelf count for these products needs checking.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function shortfalls(Branch $branch): array
+    {
+        return SaleItem::whereNotNull('stock_shortfall')
+            ->whereNull('shortfall_counted_at')
+            ->whereHas('sale', fn (Builder $q) => $q->where('branch_id', $branch->id)->where('created_at', '>=', now()->subDays(30)))
+            ->with('sale:id,reference,created_at')
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (SaleItem $item) => [
+                'id' => $item->id,
+                'reference' => $item->sale->reference,
+                'date' => $item->sale->created_at->toDateString(),
+                'service' => $item->description,
+                'products' => collect($item->stock_shortfall)
+                    ->map(fn (array $s) => ['id' => $s['product_id'], 'label' => "{$s['name']}: {$s['taken']} of {$s['needed']} taken"])
+                    ->all(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * A count session: every product the branch stocks on one sheet, with
+     * what the records say. Staff fill in what they count; blanks are left
+     * alone.
+     */
+    public function count(Request $request): Response
+    {
+        $branch = BranchAccess::single($request, $request->integer('branch') ?: null);
+        $onHand = ProductStock::where('branch_id', $branch->id)->pluck('on_hand', 'product_id');
+
+        return Inertia::render('admin/inventory/count', [
+            'branch' => $branch->only(['id', 'name']),
+            'branches' => BranchAccess::options($request->user()),
+            'products' => Product::where('is_active', true)->orderBy('category')->orderBy('name')->get(['id', 'name', 'sku', 'category'])
+                ->map(fn (Product $p) => [...$p->only(['id', 'name', 'sku', 'category']), 'on_hand' => (int) ($onHand[$p->id] ?? 0)])
+                ->values(),
+        ]);
+    }
+
+    /**
+     * Applies a count session: each product counted differently from the
+     * records gets a stocktake correction, all under one reference, then the
+     * nightly check runs straight away so its flags clear.
+     */
+    public function saveCount(Request $request, ManageStock $stock): RedirectResponse
+    {
+        $data = $request->validate([
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')],
+            'counts' => ['required', 'array', 'min:1'],
+            'counts.*' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'note' => ['nullable', 'string', 'max:160'],
+        ]);
+        $branch = BranchAccess::single($request, $data['branch_id']);
+        abort_unless($branch->id === (int) $data['branch_id'], 403);
+
+        $counted = array_filter($data['counts'], fn ($v) => $v !== null);
+        $reference = 'COUNT-'.now()->format('Ymd-Hi');
+        $note = trim("Stocktake {$reference}. ".($data['note'] ?? ''));
+        $changed = [];
+
+        DB::transaction(function () use ($counted, $branch, $stock, $note, $request, &$changed) {
+            foreach (Product::whereIn('id', array_keys($counted))->get() as $product) {
+                $stock->realign($product, $branch, $request->user());
+                $difference = (int) $counted[$product->id] - $product->onHandAt($branch);
+                if ($difference !== 0) {
+                    $stock->adjust($product, $branch, 'adjustment', $difference, $note, $request->user());
+                    $changed[] = sprintf('%s %+d', $product->name, $difference);
+                }
+            }
+        });
+
+        AuditLog::record('inventory.count', sprintf('Stocktake at %s: %d counted, %d corrected. %s', $branch->name, count($counted), count($changed), implode('; ', $changed)));
+        Artisan::call('stock:reconcile');
+
+        return redirect()->route('admin.inventory.index', ['branch' => $branch->id])->with('success', $changed === []
+            ? 'Count saved. Every product matched the records.'
+            : sprintf('Count saved. %d product(s) corrected: %s.', count($changed), implode(', ', $changed)));
+    }
+
+    /**
+     * Clears a shortfall once the shelf has been counted (and corrected with a
+     * stocktake adjustment if it was off). Staff tied to a branch may only
+     * clear their own branch's.
+     */
+    public function markCounted(Request $request, SaleItem $item): RedirectResponse
+    {
+        $item->loadMissing('sale:id,reference,branch_id');
+        abort_if($item->stock_shortfall === null || $item->sale === null, 404);
+        abort_unless(BranchAccess::canSeeAll($request->user()) || BranchAccess::home($request->user()) === (int) $item->sale->branch_id, 403);
+
+        $item->update(['shortfall_counted_at' => now(), 'shortfall_counted_by' => $request->user()->id]);
+        AuditLog::record('inventory.shortfall.counted', "Counted the shelf after {$item->description} on {$item->sale->reference}", $item);
+
+        return back()->with('success', "Marked as counted: {$item->description} ({$item->sale->reference}).");
     }
 
     /**
@@ -92,7 +213,7 @@ class InventoryController extends Controller
      * @param  Collection<int, Collection<int, ProductBatch>>  $batches
      * @return array<string, mixed>
      */
-    private function row(Product $product, $stocks, $batches): array
+    private function row(Product $product, $stocks, $batches, Branch $branch): array
     {
         $stock = $stocks->get($product->id);
         $lots = $batches->get($product->id, collect());
@@ -112,23 +233,24 @@ class InventoryController extends Controller
             'price' => (float) $product->price,
             'cost' => (float) $product->cost,
             'on_hand' => (int) ($stock?->on_hand ?? 0),
-            'reorder_level' => (int) ($stock?->reorder_level ?? 0),
+            // The product's own level, else the branch's low-stock default.
+            'reorder_level' => $branch->lowStockLevel((int) ($stock?->reorder_level ?? 0)),
             'value' => round(((int) ($stock?->on_hand ?? 0)) * (float) $product->cost, 2),
             'lots' => $lots->count(),
             'expired_units' => (int) $expired->sum('quantity'),
             'expiring_units' => (int) $expiring->sum('quantity'),
             'next_expiry' => $next?->expires_on?->toDateString(),
             'next_expiry_days' => $next?->daysToExpiry(),
-            'status' => $this->status($stock, $expired->isNotEmpty(), $expiring->isNotEmpty()),
+            'status' => $this->status($stock, $expired->isNotEmpty(), $expiring->isNotEmpty(), $branch),
         ];
     }
 
-    private function status(?ProductStock $stock, bool $expired, bool $expiring): string
+    private function status(?ProductStock $stock, bool $expired, bool $expiring, Branch $branch): string
     {
         return match (true) {
             $expired => 'expired',
             (int) ($stock?->on_hand ?? 0) <= 0 => 'out',
-            (int) ($stock?->on_hand ?? 0) <= (int) ($stock?->reorder_level ?? 0) => 'low',
+            (int) ($stock?->on_hand ?? 0) <= $branch->lowStockLevel((int) ($stock?->reorder_level ?? 0)) => 'low',
             $expiring => 'expiring',
             default => 'ok',
         };
@@ -267,6 +389,9 @@ class InventoryController extends Controller
         $branch = Branch::findOrFail($data['branch_id']);
         $kind = $data['kind'];
         $note = $data['note'] ?? 'Recorded at the counter.';
+        if ($kind === 'adjustment' && $request->input('mode') === 'count') {
+            $stock->realign($product, $branch, $request->user());
+        }
         $quantity = $this->changeFor($request, $product, $branch, $kind, (int) $data['quantity']);
 
         // A count that matches what the system already says is a real outcome,

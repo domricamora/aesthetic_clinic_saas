@@ -15,9 +15,12 @@ use Illuminate\Support\Str;
 
 /**
  * The counter catalogue and the shelves behind it (plan.md §19, §21, §22).
- * Only the Makati branch is stocked, so the branch filter has something to
+ * Only the first branch is stocked, so the branch filter has something to
  * show, and a few lots carry an expiry so the expiry alerts are not empty.
  * These rows are the opening state; after this the ledger owns the numbers.
+ *
+ * Loaded for the test suite and the demo. A real installation starts with an
+ * empty counter.
  */
 class PosDemoSeeder extends Seeder
 {
@@ -34,19 +37,27 @@ class PosDemoSeeder extends Seeder
         ['Post-treatment recovery balm', 'Aftercare', 1500, 700, 40, 10, -5, 'Soothes and protects for the days after a peel.'],
         ['Hydra Facial at home kit', 'Aftercare', 2200, 1050, 15, 4, null, 'Cleanser, serum and cream in the order the facial uses them.'],
         ['Hair growth scalp serum', 'Retail', 2650, 1250, 12, 4, null, 'Leave-in scalp serum, once daily.'],
-        ['SPF lip balm', 'Retail', 450, 200, 60, 15, null, 'Daily lip protection for Makati afternoons.'],
+        ['SPF lip balm', 'Retail', 450, 200, 60, 15, null, 'Daily lip protection for sunny afternoons.'],
     ];
 
     public function run(): void
     {
+        if (! app()->runningUnitTests() && ! config('clinic.demo')) {
+            return;
+        }
+
         $organization = Organization::where('slug', config('clinic.organization'))->firstOrFail();
+        // Every deploy seeds: a second run would post the opening stock twice.
+        if (! app()->runningUnitTests() && Product::where('organization_id', $organization->id)->exists()) {
+            return;
+        }
         $branches = Branch::where('organization_id', $organization->id)->orderBy('id')->get();
         $mainBranch = $branches->first();
         $staff = User::where('organization_id', $organization->id)->orderBy('id')->first();
-        $supplier = Supplier::firstOrCreate(['name' => 'Dermatix Philippines'], [
+        $supplier = Supplier::firstOrCreate(['name' => 'Demo Skin Supplies'], [
             'contact_name' => 'Rina Bautista',
             'phone' => '0917 555 0110',
-            'email' => 'orders@dermatix.test',
+            'email' => 'orders@skinsupplies.test',
             'address' => '12 Kalayaan Avenue, Quezon City',
         ]);
 

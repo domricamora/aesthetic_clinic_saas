@@ -17,4 +17,6 @@ export type NavItem = {
      * case, so a second badge later is not a second mechanism.
      */
     badge?: number | 'dot' | null;
+    /** Screens that belong under this one, shown nested when its section is open. */
+    items?: NavItem[];
 };

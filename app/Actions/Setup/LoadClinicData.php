@@ -67,7 +67,7 @@ class LoadClinicData
             ['key' => 'products', 'label' => 'Products', 'count' => Product::count()],
             ['key' => 'tiers', 'label' => 'Membership tiers', 'count' => MembershipTier::count()],
             ['key' => 'promotions', 'label' => 'Promotions', 'count' => Promotion::count()],
-            ['key' => 'posts', 'label' => 'Journal articles', 'count' => Post::count()],
+            ['key' => 'posts', 'label' => 'Blog posts', 'count' => Post::count()],
             ['key' => 'employees', 'label' => 'Staff', 'count' => Employee::count()],
             ['key' => 'appointments', 'label' => 'Appointments', 'count' => Appointment::count()],
             ['key' => 'leads', 'label' => 'Enquiries', 'count' => Lead::count()],

@@ -30,10 +30,8 @@ export default function BlogShow({ post, related }: Props) {
             </Head>
 
             <article>
-                <header className="on-dark bg-plum px-4 pt-16 pb-12 text-white sm:px-8 lg:px-12 lg:pt-24">
-                    <p className="text-xs tracking-wide text-gold uppercase">
-                        {post.category}
-                    </p>
+                <header className="on-dark gutter bg-plum pt-16 pb-12 text-white lg:pt-24">
+                    <p className="eyebrow">{post.category}</p>
                     <h1 className="mt-4 max-w-4xl text-4xl leading-[1.1] sm:text-6xl">
                         {post.title}
                     </h1>
@@ -51,17 +49,32 @@ export default function BlogShow({ post, related }: Props) {
                     />
                 )}
 
-                <div className="grid gap-12 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:px-12">
+                <div className="gutter grid gap-12 py-16 lg:grid-cols-12">
                     <div className="flex flex-col gap-6 lg:col-span-8">
                         <p className="text-lg">{post.excerpt}</p>
-                        {post.paragraphs.map((paragraph) => (
-                            <p
-                                key={paragraph.slice(0, 24)}
-                                className="max-w-2xl leading-relaxed text-muted-foreground"
-                            >
-                                {paragraph}
-                            </p>
-                        ))}
+                        {/* Markdown rendered on the server with raw HTML stripped (Post::markdown). */}
+                        <div
+                            className="prose-article max-w-2xl"
+                            dangerouslySetInnerHTML={{ __html: post.html }}
+                        />
+                        {post.tags.length > 0 && (
+                            <ul className="flex flex-wrap gap-2 text-xs">
+                                {post.tags.map((tag) => (
+                                    <li key={tag}>
+                                        <a
+                                            href={
+                                                blogRoutes.index({
+                                                    query: { tag },
+                                                }).url
+                                            }
+                                            className="border border-border px-2 py-1 text-muted-foreground hover:border-plum hover:text-plum"
+                                        >
+                                            #{tag}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
 
                         {post.takeaways.length > 0 && (
                             <aside className="mt-4 border-l-2 border-gold bg-mist p-6">
@@ -92,7 +105,7 @@ export default function BlogShow({ post, related }: Props) {
                             and the record we keep for you.{' '}
                             <Link
                                 href={legal('terms').url}
-                                className="text-violet underline-offset-4 hover:underline"
+                                className="text-rose-ink underline-offset-4 hover:underline"
                             >
                                 Terms
                             </Link>
@@ -107,9 +120,8 @@ export default function BlogShow({ post, related }: Props) {
                             </h2>
                             <p className="mt-3 text-lg">{post.author_name}</p>
                             <p className="mt-2 text-sm text-muted-foreground">
-                                Practitioner at Patrice Beauty Lounge
-                                Aesthetics. A fictional profile in this
-                                demonstration clinic.
+                                Written by the clinical team at Aesthetic Clinic
+                                Aesthetics.
                             </p>
                             <Link
                                 href={book().url}
@@ -124,12 +136,12 @@ export default function BlogShow({ post, related }: Props) {
             </article>
 
             {related.length > 0 && (
-                <section className="bg-mist px-4 py-16 sm:px-8 lg:px-12">
+                <section className="gutter bg-mist py-16">
                     <div className="flex items-baseline justify-between gap-4">
-                        <h2 className="text-3xl">More from the journal</h2>
+                        <h2 className="text-3xl">More from the blog</h2>
                         <Link
                             href={blogRoutes.index().url}
-                            className="text-sm text-violet underline-offset-4 hover:underline"
+                            className="text-sm text-rose-ink underline-offset-4 hover:underline"
                         >
                             All notes
                         </Link>
@@ -149,13 +161,11 @@ export default function BlogShow({ post, related }: Props) {
                                         className="aspect-[4/3] w-full object-cover"
                                     />
                                 )}
-                                <p className="mt-4 text-xs tracking-wide text-violet uppercase">
-                                    {item.category}
-                                </p>
+                                <p className="eyebrow mt-4">{item.category}</p>
                                 <h3 className="mt-2 text-xl">
                                     <Link
                                         href={blogRoutes.show(item.slug).url}
-                                        className="hover:text-violet"
+                                        className="hover:text-rose-ink"
                                     >
                                         {item.title}
                                     </Link>

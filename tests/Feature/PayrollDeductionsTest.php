@@ -15,12 +15,12 @@ beforeEach(function () {
 
 function clerk(): User
 {
-    return User::where('email', 'owner@patrice.test')->firstOrFail();
+    return User::where('email', 'owner@aestheticclinic.test')->firstOrFail();
 }
 
 function theNurse(): Employee
 {
-    return Employee::where('name', 'Camille Rivera')->firstOrFail();
+    return Employee::where('name', 'Paolo Garcia')->firstOrFail();
 }
 
 function rates(array $overrides = []): array
@@ -80,7 +80,7 @@ it('keeps each employee on their own rate', function () {
     $this->seed(DatabaseSeeder::class);
 
     $nurse = theNurse();
-    $doctor = Employee::where('name', 'Dr. Adrian Santos')->firstOrFail();
+    $doctor = Employee::where('name', 'Bea Salvador')->firstOrFail();
     $doctor->update(['sss_rate' => 0.01, 'philhealth_rate' => 0.01]);
 
     expect($nurse->fresh()->statutoryRates()['sss'])->not->toBe(0.01)
@@ -366,7 +366,7 @@ it('shows the deductions on the pay run and on the person', function () {
 });
 
 it('keeps the books to staff with the permission', function () {
-    $reception = User::where('email', 'reception@patrice.test')->firstOrFail();
+    $reception = User::where('email', 'reception@aestheticclinic.test')->firstOrFail();
 
     $this->actingAs($reception)->get('/admin/payroll/settings')->assertForbidden();
     $this->actingAs($reception)

@@ -6,21 +6,28 @@ use App\Models\Branch;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 /**
- * Fictional demo clinic (plan.md §69). Every demo login uses "password".
+ * Aesthetic Clinic: the fictional demo clinic of the Recursive Frog platform.
+ * Every module is switched on and filled with realistic demo activity, so no
+ * screen is empty. Set CLINIC_DEMO=false for an installation on live data.
  */
 class DatabaseSeeder extends Seeder
 {
+    /** The first branch holds the opening stock (PosDemoSeeder). */
     public const BRANCHES = [
+        ['name' => 'Cebu', 'slug' => 'cebu', 'city' => 'Cebu City', 'address' => 'Unit 3, Park Mall Row, Cebu Business Park', 'phone' => '+63 32 234 5678'],
         ['name' => 'Makati', 'slug' => 'makati', 'city' => 'Makati City', 'address' => '28 Amorsolo Street, Legaspi Village', 'phone' => '+63 2 8123 4567'],
         ['name' => 'BGC', 'slug' => 'bgc', 'city' => 'Taguig City', 'address' => '11th Avenue corner 30th Street, Bonifacio Global City', 'phone' => '+63 2 8234 5678'],
-        ['name' => 'Cebu', 'slug' => 'cebu', 'city' => 'Cebu City', 'address' => 'Unit 3, Park Mall Row, Cebu Business Park', 'phone' => '+63 32 234 5678'],
+        ['name' => 'Alabang', 'slug' => 'alabang', 'city' => 'Muntinlupa City', 'address' => 'Ground Floor, Commerce Avenue, Filinvest City', 'phone' => '+63 2 8345 6789', 'opens_in_months' => 3],
     ];
 
     public function run(): void
     {
         $this->call(RolesAndPermissionsSeeder::class);
+
+        $demo = (bool) config('clinic.demo');
 
         $organization = Organization::updateOrCreate(
             ['slug' => config('clinic.organization')],
@@ -28,18 +35,22 @@ class DatabaseSeeder extends Seeder
         );
 
         foreach (self::BRANCHES as $branch) {
-            // Created but never renamed. A clinic that has renamed its own
-            // branch should not have the demo name put back by a later seed.
+            $opensIn = $branch['opens_in_months'] ?? null;
+            unset($branch['opens_in_months']);
+            // Created but never renamed: a branch the clinic has renamed keeps its name.
             Branch::withoutGlobalScopes()->firstOrCreate(
                 ['organization_id' => $organization->id, 'slug' => $branch['slug']],
-                $branch + ['email' => $branch['slug'].'@patrice.test'],
+                $branch + [
+                    'email' => $branch['slug'].'@aestheticclinic.test',
+                    'opens_on' => $opensIn ? now()->addMonths($opensIn)->startOfMonth()->toDateString() : null,
+                ],
             );
         }
 
         $users = [
-            ['admin@patrice.test', 'Clara Villanueva', null, 'Super Admin'],
-            ['owner@patrice.test', 'Isabel Montenegro', $organization->id, 'Organization Owner'],
-            ['reception@patrice.test', 'Joanna Dizon', $organization->id, 'Receptionist'],
+            ['admin@aestheticclinic.test', 'Clara Villanueva', null, 'Super Admin'],
+            ['owner@aestheticclinic.test', 'Isabel Montenegro', $organization->id, 'Organization Owner'],
+            ['reception@aestheticclinic.test', 'Joanna Dizon', $organization->id, 'Receptionist'],
         ];
 
         foreach ($users as [$email, $name, $organizationId, $role]) {
@@ -48,25 +59,30 @@ class DatabaseSeeder extends Seeder
                 'name' => $name,
                 'organization_id' => $organizationId,
                 'email_verified_at' => now(),
-                // Only a brand new demo account gets the demo password. An
-                // existing one keeps whatever it has, because seeding is run
-                // repeatedly against installations that have been signed into
-                // and whose passwords have since been changed -- quietly
-                // resetting those to "password" would reopen them to anyone
-                // who has read this repository.
-            ] + ($user->exists ? [] : ['password' => 'password']))->save();
+                // A new login gets a password nobody knows (set it with "Forgot password"),
+                // except on a local machine, where the demo logins use "password".
+                // An existing account always keeps the password it has.
+            ] + ($user->exists ? [] : ['password' => app()->environment('local') ? 'password' : Str::random(32)]))->save();
             $user->syncRoles($role);
         }
 
-        $this->call(SiteContentSeeder::class);
-        $this->call(MarketingContentSeeder::class);
-        $this->call(PosDemoSeeder::class);
-        $this->call(HrDemoSeeder::class);
+        if ($demo || app()->runningUnitTests()) {
+            $this->call(SiteContentSeeder::class);
+            $this->call(MarketingContentSeeder::class);
+            $this->call(PosDemoSeeder::class);
+            $this->call(HrDemoSeeder::class);
+        }
+        // Required content, created when missing and never overwritten.
+        $this->call(LegalPagesSeeder::class);
+        $this->call(HolidaySeeder::class);
         $this->call(AccountingSeeder::class);
 
-        // Tests build their own leads and appointments.
-        if (! app()->runningUnitTests()) {
+        // A year of activity through the real till, bookings, enquiries and
+        // site traffic. Tests build their own.
+        if ($demo && ! app()->runningUnitTests()) {
+            $this->call(ShowcaseHistorySeeder::class);
             $this->call(CrmDemoSeeder::class);
+            $this->call(TrafficDemoSeeder::class);
         }
     }
 }

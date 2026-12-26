@@ -2,10 +2,12 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { Check } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
+import PageHead from '@/components/site/page-head';
 import {
     formatDuration,
-    formatPrice,
+    formatTreatmentPrice,
     openWindow,
+    staffFor,
     splitTime,
     toIsoDate,
     upcomingDays,
@@ -13,19 +15,28 @@ import {
 } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import bookRoutes from '@/routes/book';
-import type { Branch, Specialist, Treatment } from '@/types/site';
+import { offerFields } from '@/types/site';
+import type { BookOption, Branch, Specialist } from '@/types/site';
 
 type Props = {
-    treatments: Treatment[];
+    options: BookOption[];
     branches: Branch[];
     specialists: Specialist[];
     initial: {
         treatment?: string;
+        package?: string;
+        promotion?: string;
         branch?: string;
         date?: string;
         time?: string;
     };
 };
+
+const KINDS = [
+    ['service', 'Services', 'Service'],
+    ['package', 'Packages', 'Package'],
+    ['promotion', 'Promotions', 'Promotion'],
+] as const;
 
 const dayFormat = new Intl.DateTimeFormat('en-PH', { weekday: 'short' });
 const longDate = new Intl.DateTimeFormat('en-PH', {
@@ -35,7 +46,7 @@ const longDate = new Intl.DateTimeFormat('en-PH', {
 });
 
 export default function Book({
-    treatments,
+    options,
     branches,
     specialists,
     initial,
@@ -44,9 +55,19 @@ export default function Book({
     const [draft, setDraft] = useCardDraft();
     const days = useMemo(() => upcomingDays(14), []);
 
+    const wanted = initial.package
+        ? `package:${initial.package}`
+        : initial.promotion
+          ? `promotion:${initial.promotion}`
+          : `service:${Number(initial.treatment) || draft.treatment || ''}`;
+    const initialOffer = options.some((o) => o.key === wanted)
+        ? wanted
+        : ((options.find((o) => o.kind === 'service') ?? options[0])?.key ??
+          '');
+
     const form = useForm({
-        treatment_id:
-            Number(initial.treatment) || draft.treatment || treatments[0]?.id,
+        // "service:12", "package:3" or "promotion:5"; an unknown link falls back to the first service.
+        offer: initialOffer,
         branch_id: Number(initial.branch) || draft.branch || branches[0]?.id,
         specialist_id: '' as number | '',
         date: initial.date ?? draft.date ?? '',
@@ -62,10 +83,30 @@ export default function Book({
     const { data, setData } = form;
 
     const treatment =
-        treatments.find((t) => t.id === data.treatment_id) ?? treatments[0];
+        options.find((o) => o.key === data.offer) ??
+        options.find((o) => o.kind === 'service') ??
+        options[0];
+    const kind = treatment?.kind ?? 'service';
+    const byKind = {
+        service: options.filter((o) => o.kind === 'service'),
+        // Packages and promotions A to Z; services keep the menu's category order.
+        package: options
+            .filter((o) => o.kind === 'package')
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        promotion: options
+            .filter((o) => o.kind === 'promotion')
+            .sort((a, b) => a.name.localeCompare(b.name)),
+    };
+    const pick = (key: string) => {
+        setData((d) => ({ ...d, offer: key, time: '' }));
+        const [k, id] = key.split(':');
+        if (k === 'service') setDraft({ treatment: Number(id) });
+    };
     const branch = branches.find((b) => b.id === data.branch_id) ?? branches[0];
-    const doctors = specialists.filter((s) =>
-        s.branch_ids?.includes(branch.id),
+    const doctors = staffFor(
+        specialists,
+        branch.id,
+        treatment?.treatment_id ?? 0,
     );
     const doctor = specialists.find((s) => s.id === data.specialist_id);
 
@@ -83,7 +124,11 @@ export default function Book({
         fetch(
             bookRoutes.slots({
                 query: {
-                    treatment_id: data.treatment_id,
+                    ...Object.fromEntries(
+                        Object.entries(offerFields(treatment)).filter(
+                            ([, v]) => v !== null,
+                        ),
+                    ),
                     branch_id: data.branch_id,
                     date: data.date,
                     ...(data.specialist_id
@@ -108,15 +153,19 @@ export default function Book({
 
         return () => controller.abort();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [data.treatment_id, data.branch_id, data.specialist_id, data.date]);
+    }, [data.offer, data.branch_id, data.specialist_id, data.date]);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        form.transform(({ offer: _offer, ...rest }) => ({
+            ...rest,
+            ...offerFields(treatment),
+        }));
         form.post(bookRoutes.store().url, { preserveScroll: true });
     };
 
     const steps = [
-        ['Treatment', !!data.treatment_id],
+        ['Treatment', !!treatment],
         ['Branch', !!data.branch_id],
         ['Day', !!data.date],
         ['Time', !!data.time],
@@ -130,58 +179,163 @@ export default function Book({
         <>
             <Head title="Book a consultation" />
 
-            <section className="on-dark bg-plum px-4 pt-14 pb-12 text-white sm:px-8 lg:px-12">
-                <h1 className="text-5xl leading-[1.05] sm:text-6xl">
-                    Book your <em className="text-gold">visit.</em>
-                </h1>
-                <p className="mt-4 max-w-xl text-lilac">
-                    No account needed. We confirm by SMS within the hour during
-                    clinic hours.
-                </p>
-            </section>
+            <PageHead
+                title="Book your visit"
+                lede="No account needed. We confirm by SMS within the hour during clinic hours."
+            />
 
             <form
                 onSubmit={submit}
                 noValidate
-                className="grid gap-10 px-4 py-12 sm:px-8 lg:grid-cols-12 lg:gap-12 lg:px-12 lg:py-16"
+                className="gutter grid gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-16"
             >
                 <div className="space-y-12 lg:col-span-8">
-                    <Step n={1} title="Choose a treatment">
-                        <label htmlFor="treatment" className="sr-only">
-                            Treatment
-                        </label>
-                        <select
-                            id="treatment"
-                            value={data.treatment_id}
-                            onChange={(e) => {
-                                setData('treatment_id', Number(e.target.value));
-                                setDraft({ treatment: Number(e.target.value) });
-                            }}
-                            className={cn(field, 'cursor-pointer text-lg')}
+                    <Step n={1} title="Choose what to book">
+                        {/* First the kind, then what is offered under it. */}
+                        <div
+                            role="group"
+                            aria-label="What to book"
+                            className="flex border border-input"
                         >
-                            {Object.entries(
-                                treatments.reduce<Record<string, Treatment[]>>(
-                                    (groups, t) => {
-                                        (groups[t.category?.name ?? 'Other'] ??=
-                                            []).push(t);
-
-                                        return groups;
-                                    },
-                                    {},
+                            {KINDS.filter(([k]) => byKind[k].length > 0).map(
+                                ([k, label]) => (
+                                    <button
+                                        key={k}
+                                        type="button"
+                                        aria-pressed={kind === k}
+                                        onClick={() => {
+                                            if (kind !== k)
+                                                pick(byKind[k][0].key);
+                                        }}
+                                        className={cn(
+                                            'press flex-1 border-l border-input px-2 py-3 text-center transition-colors duration-150 ease-out first:border-l-0',
+                                            kind === k
+                                                ? 'bg-plum text-white'
+                                                : 'hover:bg-mist',
+                                        )}
+                                    >
+                                        <span className="block font-medium sm:font-display sm:text-xl">
+                                            {label}
+                                        </span>
+                                        <span className="numerals block text-xs opacity-75">
+                                            {byKind[k].length} on offer
+                                        </span>
+                                    </button>
                                 ),
-                            ).map(([group, items]) => (
-                                <optgroup key={group} label={group}>
-                                    {items.map((t) => (
-                                        <option key={t.id} value={t.id}>
-                                            {t.name},{' '}
-                                            {formatPrice(
-                                                t.promo_price ?? t.price,
-                                            )}
+                            )}
+                        </div>
+
+                        {kind === 'service' ? (
+                            <>
+                                <label
+                                    htmlFor="treatment"
+                                    className="mt-5 block text-sm font-medium"
+                                >
+                                    Service
+                                </label>
+                                <select
+                                    id="treatment"
+                                    value={data.offer}
+                                    onChange={(e) => pick(e.target.value)}
+                                    className={cn(
+                                        field,
+                                        'cursor-pointer text-lg',
+                                    )}
+                                >
+                                    {Object.entries(
+                                        byKind.service.reduce<
+                                            Record<string, BookOption[]>
+                                        >((groups, t) => {
+                                            (groups[t.group] ??= []).push(t);
+
+                                            return groups;
+                                        }, {}),
+                                    ).map(([group, items]) => (
+                                        <optgroup key={group} label={group}>
+                                            {items.map((t) => (
+                                                <option
+                                                    key={t.key}
+                                                    value={t.key}
+                                                >
+                                                    {t.name},{' '}
+                                                    {formatTreatmentPrice(
+                                                        t.price,
+                                                    )}
+                                                </option>
+                                            ))}
+                                        </optgroup>
+                                    ))}
+                                </select>
+                            </>
+                        ) : (
+                            <>
+                                <label
+                                    htmlFor="offer"
+                                    className="mt-5 block text-sm font-medium"
+                                >
+                                    {kind === 'package'
+                                        ? 'Package'
+                                        : 'Promotion'}
+                                </label>
+                                <select
+                                    id="offer"
+                                    value={data.offer}
+                                    onChange={(e) => pick(e.target.value)}
+                                    className={cn(
+                                        field,
+                                        'cursor-pointer text-lg',
+                                    )}
+                                >
+                                    {byKind[kind].map((o) => (
+                                        <option key={o.key} value={o.key}>
+                                            {o.name},{' '}
+                                            {formatTreatmentPrice(o.price)}
                                         </option>
                                     ))}
-                                </optgroup>
-                            ))}
-                        </select>
+                                </select>
+                            </>
+                        )}
+
+                        {treatment && (
+                            <div
+                                key={treatment.key}
+                                className="reveal mt-5 flex items-center gap-4 border border-border bg-mist p-4"
+                            >
+                                {treatment.image && (
+                                    <img
+                                        src={treatment.image}
+                                        alt=""
+                                        className="size-20 shrink-0 object-cover"
+                                    />
+                                )}
+                                <div className="min-w-0">
+                                    <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                                        {
+                                            KINDS.find(
+                                                ([k]) => k === treatment.kind,
+                                            )?.[2]
+                                        }
+                                    </p>
+                                    <p className="font-display text-2xl">
+                                        {treatment.name}
+                                    </p>
+                                    <p className="numerals text-sm text-muted-foreground">
+                                        {formatDuration(
+                                            treatment.duration_minutes,
+                                        )}{' '}
+                                        &middot;{' '}
+                                        {formatTreatmentPrice(treatment.price)}
+                                        {treatment.regular ? (
+                                            <s className="ml-2">
+                                                {formatTreatmentPrice(
+                                                    treatment.regular,
+                                                )}
+                                            </s>
+                                        ) : null}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
                     </Step>
 
                     <Step n={2} title="Choose a branch">
@@ -201,6 +355,9 @@ export default function Book({
                                     }}
                                 >
                                     <span className="block font-display text-xl">
+                                        {b.city}
+                                    </span>
+                                    <span className="mt-0.5 block text-sm">
                                         {b.name}
                                     </span>
                                     <span className="mt-1 block text-xs opacity-75">
@@ -567,14 +724,20 @@ export default function Book({
                         </dl>
                         <p className="numerals mt-5 flex items-baseline justify-between">
                             <span className="text-sm text-muted-foreground">
-                                From
+                                {treatment?.kind === 'service'
+                                    ? 'From'
+                                    : 'Price'}
+                                {treatment?.regular ? (
+                                    <s className="ml-2">
+                                        {formatTreatmentPrice(
+                                            treatment.regular,
+                                        )}
+                                    </s>
+                                ) : null}
                             </span>
                             <span className="font-display text-4xl">
                                 {treatment
-                                    ? formatPrice(
-                                          treatment.promo_price ??
-                                              treatment.price,
-                                      )
+                                    ? formatTreatmentPrice(treatment.price)
                                     : ''}
                             </span>
                         </p>
@@ -614,7 +777,7 @@ function Step({
     return (
         <fieldset>
             <legend className="flex items-baseline gap-3">
-                <span className="numerals font-display text-lg text-gold-deep">
+                <span className="numerals font-display text-lg text-rose-ink">
                     {n}
                 </span>
                 <span className="font-display text-3xl">{title}</span>
@@ -644,7 +807,7 @@ function Choice({
             aria-pressed={selected}
             onClick={onClick}
             className={cn(
-                'press relative border p-4 text-left',
+                'press relative h-full w-full border p-4 text-left',
                 selected
                     ? 'border-plum bg-plum text-white'
                     : 'border-input hover:border-plum',
@@ -652,7 +815,7 @@ function Choice({
         >
             {selected && (
                 <Check
-                    className="absolute top-3 right-3 size-4 text-gold"
+                    className="absolute top-3 right-3 size-4 text-champagne"
                     aria-hidden="true"
                 />
             )}

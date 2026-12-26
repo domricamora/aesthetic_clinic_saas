@@ -1,7 +1,10 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { useReveal } from '@/lib/site';
+import { BranchHours } from '@/components/site/branch-hours';
+import PageHead from '@/components/site/page-head';
+import { TeamGrid } from '@/components/site/team-grid';
+import { openingLabel, useReveal } from '@/lib/site';
 import { book } from '@/routes';
 import treatmentRoutes from '@/routes/treatments';
 import type { Branch, Faq, Specialist, Testimonial } from '@/types/site';
@@ -11,6 +14,7 @@ type Props = {
     branches: Branch[];
     testimonials: Testimonial[];
     faqs: Faq[];
+    treatmentCount: number;
 };
 
 const stagger = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -22,7 +26,7 @@ const principles = [
     ],
     [
         'One practitioner per plan',
-        'The doctor who assesses you explains the plan, performs it and reviews how your skin responded.',
+        'The clinician who assesses you explains the plan, performs it and reviews how your skin responded.',
     ],
     [
         'Plain pricing, written down',
@@ -39,16 +43,16 @@ export default function About({
     branches,
     testimonials,
     faqs,
+    treatmentCount,
 }: Props) {
     const { clinic, mediaUrl } = usePage().props;
     const media = (file: string) => `${mediaUrl}/${file}`;
     useReveal();
 
     const figures: [string, string][] = [
-        ['2014', 'First clinic opened in Makati'],
-        [`${specialists.length}`, 'Doctors and artists on the team'],
-        [`${branches.length}`, 'Clinics in Metro Manila and Cebu'],
-        ['60+', 'Treatments on the menu'],
+        [`${specialists.length}`, 'Clinicians on the team'],
+        [`${branches.filter((b) => !openingLabel(b)).length}`, 'Branches'],
+        [`${treatmentCount}`, 'Treatments on the menu'],
     ];
 
     return (
@@ -60,59 +64,52 @@ export default function About({
                 />
             </Head>
 
-            <section className="on-dark bg-plum px-4 pt-16 pb-14 text-white sm:px-8 lg:px-12 lg:pt-24">
-                <p className="text-xs tracking-[0.2em] text-gold uppercase">
-                    About
-                </p>
-                <h1 className="mt-4 max-w-4xl text-5xl leading-[1.05] sm:text-7xl">
-                    A clinic built around the{' '}
-                    <em className="text-gold">assessment</em>, not the upsell.
-                </h1>
-                <p className="mt-6 max-w-2xl text-lg text-lilac">
-                    {clinic.name} is a physician-led aesthetic and wellness
-                    clinic. {clinic.tagline} We plan treatment around your skin,
-                    your history and your calendar, and we say plainly when a
-                    treatment is not for you.
-                </p>
-                <div className="mt-10 flex flex-wrap gap-3">
-                    <Link
-                        href={book().url}
-                        className="press inline-flex items-center gap-2 bg-gold px-6 py-3 text-sm font-medium text-ink hover:bg-white"
-                    >
+            <PageHead
+                title="A clinic built around the assessment, not the upsell."
+                lede={`${clinic.name} is a physician-led aesthetic and wellness clinic. ${clinic.tagline} We plan treatment around your skin, your history and your calendar, and we say plainly when a treatment is not for you.`}
+                image={media('site/about-1.jpg')}
+            >
+                <div className="flex flex-wrap gap-3">
+                    <Link href={book().url} className="press btn btn-solid">
                         Book a consultation <ArrowRight className="size-4" />
                     </Link>
                     <Link
                         href={treatmentRoutes.index().url}
-                        className="press inline-flex items-center gap-2 border border-white/25 px-6 py-3 text-sm hover:border-gold hover:text-gold"
+                        className="press btn btn-outline"
                     >
                         Treatments and prices
                     </Link>
                 </div>
-            </section>
+            </PageHead>
 
-            <section className="grid gap-px border-b border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-                {figures.map(([value, label]) => (
-                    <div key={label} className="bg-white px-4 py-10 sm:px-8">
-                        <p className="font-display text-4xl">{value}</p>
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            {label}
-                        </p>
-                    </div>
-                ))}
+            <section className="gutter border-b border-border">
+                <div className="grid gap-px bg-border sm:grid-cols-3">
+                    {figures.map(([value, label]) => (
+                        <div
+                            key={label}
+                            className="bg-background px-4 py-10 sm:px-8"
+                        >
+                            <p className="font-display text-4xl">{value}</p>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {label}
+                            </p>
+                        </div>
+                    ))}
+                </div>
             </section>
-            <section className="grid items-center gap-12 px-4 py-20 sm:px-8 lg:grid-cols-12 lg:px-12 lg:py-28">
+            <section className="gutter grid items-center gap-12 py-20 lg:grid-cols-12 lg:py-28">
                 <div className="lg:col-span-6">
-                    <h2 data-reveal className="text-4xl sm:text-5xl">
+                    <h2 data-reveal className="text-3xl sm:text-4xl">
                         How we work
                     </h2>
                     <p
                         data-reveal
                         className="mt-5 max-w-lg text-muted-foreground"
                     >
-                        The clinic opened on Amorsolo Street with one treatment
-                        room and a simple rule: assess first, then treat. That
-                        rule still decides how a visit runs today, in every
-                        branch.
+                        We aim to give our clients quality, yet affordable
+                        services that help them become a better version of
+                        themselves. That is why every visit starts with an
+                        assessment, in every branch.
                     </p>
                     <ul className="mt-10 grid gap-8 sm:grid-cols-2">
                         {principles.map(([title, body], i) => (
@@ -127,21 +124,21 @@ export default function About({
                 </div>
                 <div className="lg:col-span-6">
                     <img
-                        src={media('clinic-interior.jpg')}
-                        alt="Treatment room at the clinic"
+                        src={media('site/clinic-interior.jpg')}
+                        alt="Clinic interior"
                         loading="lazy"
                         className="aspect-[4/3] w-full object-cover"
                     />
                     <div className="mt-4 grid grid-cols-2 gap-4">
                         <img
-                            src={media('reception.jpg')}
-                            alt="Reception area"
+                            src={media('site/treatment-room.jpg')}
+                            alt="Treatment room"
                             loading="lazy"
                             className="aspect-square w-full object-cover"
                         />
                         <img
-                            src={media('technology.jpg')}
-                            alt="Treatment technology"
+                            src={media('site/about-2.jpg')}
+                            alt="Inside the clinic"
                             loading="lazy"
                             className="aspect-square w-full object-cover"
                         />
@@ -149,55 +146,21 @@ export default function About({
                 </div>
             </section>
 
-            <section className="bg-mist px-4 py-20 sm:px-8 lg:px-12 lg:py-28">
-                <h2 data-reveal className="text-4xl sm:text-5xl">
+            <section className="gutter bg-mist py-20 lg:py-28">
+                <h2 data-reveal className="text-3xl sm:text-4xl">
                     Who looks after you
                 </h2>
                 <p className="mt-5 max-w-xl text-muted-foreground">
-                    Fictional profiles for this demonstration clinic. Each
-                    practitioner works from a written plan that you keep.
+                    Our nurses, aestheticians and facialists. Each one works
+                    from a written plan that you keep.
                 </p>
-                <div className="mt-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
-                    {specialists.map((s, i) => (
-                        <article
-                            key={s.id}
-                            data-reveal
-                            style={stagger(i % 3)}
-                            className="flex flex-col"
-                        >
-                            {s.photo && (
-                                <img
-                                    src={s.photo}
-                                    alt={s.name}
-                                    loading="lazy"
-                                    className="aspect-[4/5] w-full object-cover"
-                                />
-                            )}
-                            <h3 className="mt-5 text-2xl">{s.name}</h3>
-                            <p className="mt-1 text-sm text-violet">
-                                {s.title}
-                            </p>
-                            {s.credentials && (
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    {s.credentials}
-                                </p>
-                            )}
-                            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                                {s.bio}
-                            </p>
-                            {s.branches && s.branches.length > 0 && (
-                                <p className="mt-4 text-xs text-muted-foreground">
-                                    {s.branches.join(' · ')}
-                                </p>
-                            )}
-                        </article>
-                    ))}
-                </div>
+                <TeamGrid specialists={specialists} />
             </section>
 
-            <section className="px-4 py-20 sm:px-8 lg:px-12 lg:py-28">
-                <h2 data-reveal className="text-4xl sm:text-5xl">
-                    Three clinics, one standard
+            <section className="gutter py-20 lg:py-28">
+                <h2 data-reveal className="text-3xl sm:text-4xl">
+                    {branches.filter((b) => !openingLabel(b)).length} clinics,
+                    one standard
                 </h2>
                 <div className="mt-12 grid gap-10 lg:grid-cols-3">
                     {branches.map((b, i) => (
@@ -210,50 +173,35 @@ export default function About({
                                     className="aspect-[4/3] w-full object-cover"
                                 />
                             )}
-                            <h3 className="mt-5 text-2xl">{b.name}</h3>
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                {[b.address, b.city].filter(Boolean).join(', ')}
+                            <h3 className="mt-5 text-2xl">{b.city}</h3>
+                            <p className="mt-1 font-medium">{b.name}</p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                {b.address}
                             </p>
                             {b.phone && (
                                 <p className="mt-1 text-sm">
                                     <a
                                         href={`tel:${b.phone.replace(/\s/g, '')}`}
-                                        className="hover:text-violet"
+                                        className="hover:text-rose-ink"
                                     >
                                         {b.phone}
                                     </a>
                                 </p>
                             )}
-                            {b.hours && (
-                                <dl className="mt-4 divide-y divide-border border-y border-border text-sm">
-                                    {Object.entries(b.hours).map(
-                                        ([day, hours]) => (
-                                            <div
-                                                key={day}
-                                                className="flex justify-between gap-4 py-2"
-                                            >
-                                                <dt className="text-muted-foreground">
-                                                    {day}
-                                                </dt>
-                                                <dd>{hours}</dd>
-                                            </div>
-                                        ),
-                                    )}
-                                </dl>
-                            )}
+                            <BranchHours branch={b} className="mt-4" />
                         </article>
                     ))}
                 </div>
             </section>
 
             {testimonials.length > 0 && (
-                <section className="on-dark bg-plum px-4 py-20 text-white sm:px-8 lg:px-12 lg:py-28">
-                    <h2 data-reveal className="text-4xl sm:text-5xl">
+                <section className="on-dark gutter bg-plum py-20 text-white lg:py-28">
+                    <h2 data-reveal className="text-3xl sm:text-4xl">
                         In their words
                     </h2>
                     <p className="mt-4 max-w-lg text-sm text-lilac">
-                        Demo testimonials written for this demonstration clinic.
-                        Reviews are only published with permission.
+                        Reviews from Aesthetic Clinic clients, published with
+                        their permission.
                     </p>
                     <div className="mt-12 grid gap-10 lg:grid-cols-3">
                         {testimonials.map((t, i) => (
@@ -276,10 +224,10 @@ export default function About({
                 </section>
             )}
 
-            <section className="bg-mist px-4 py-20 sm:px-8 lg:px-12 lg:py-28">
+            <section className="gutter bg-mist py-20 lg:py-28">
                 <div className="grid gap-12 lg:grid-cols-12">
                     <div className="lg:col-span-4">
-                        <h2 data-reveal className="text-4xl sm:text-5xl">
+                        <h2 data-reveal className="text-3xl sm:text-4xl">
                             Questions people ask first
                         </h2>
                         <p className="mt-5 text-sm text-muted-foreground">
@@ -300,7 +248,7 @@ export default function About({
                 </div>
             </section>
 
-            <section className="px-4 py-20 sm:px-8 lg:px-12">
+            <section className="gutter py-20">
                 <div className="flex flex-wrap items-end justify-between gap-6 border-t border-border pt-10">
                     <h2 className="max-w-xl text-3xl sm:text-4xl">
                         Come in for an assessment and leave with a plan.

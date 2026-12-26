@@ -4,11 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CrmActivity;
 use App\Models\Lead;
 use App\Models\Organization;
+use App\Models\Payment;
+use App\Models\Sale;
 use App\Models\Treatment;
+use App\Support\BranchAccess;
+use App\Support\ClientContact;
+use App\Support\Csv;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +23,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** CRM leads: list by pipeline stage, open a profile, move the stage, log notes. */
 class LeadController extends Controller
@@ -27,8 +34,9 @@ class LeadController extends Controller
         return [
             'id' => $lead->id,
             'name' => $lead->fullName(),
-            'email' => $lead->email,
-            'phone' => $lead->phone,
+            'email' => ClientContact::email($lead->email),
+            'phone' => ClientContact::phone($lead->phone),
+            'masked' => ! ClientContact::canSee(),
             'stage' => $lead->stage,
             'source' => $lead->source,
             'form' => $lead->form,
@@ -45,7 +53,13 @@ class LeadController extends Controller
             'q' => ['nullable', 'string', 'max:80'],
         ]);
 
+        // A branch's enquiries, plus those that have not named a branch yet
+        // (website forms often do not), so a branch desk still follows them up.
+        $branch = BranchAccess::current($request);
+        $here = fn (Builder $q) => $q->when($branch, fn (Builder $q) => $q->where(fn (Builder $q) => $q->where('branch_id', $branch)->orWhereNull('branch_id')));
+
         $leads = Lead::query()
+            ->tap($here)
             ->with('treatment:id,name')
             ->when($filters['stage'] ?? null, fn (Builder $q, string $stage) => $q->where('stage', $stage))
             ->when($filters['q'] ?? null, fn (Builder $q, string $term) => $q->where(fn (Builder $q) => $q
@@ -62,7 +76,7 @@ class LeadController extends Controller
             'leads' => $leads,
             'filters' => $filters,
             'stages' => Lead::STAGES,
-            'counts' => Lead::query()->selectRaw('stage, count(*) as total')->groupBy('stage')->pluck('total', 'stage'),
+            'counts' => Lead::query()->tap($here)->selectRaw('stage, count(*) as total')->groupBy('stage')->pluck('total', 'stage'),
         ]);
     }
 
@@ -121,11 +135,12 @@ class LeadController extends Controller
             ->latest()
             ->limit(6)
             ->get()
-            ->map(fn (Lead $l) => ['id' => $l->id, 'name' => $l->fullName(), 'phone' => $l->phone, 'stage' => Lead::STAGES[$l->stage] ?? $l->stage]));
+            ->map(fn (Lead $l) => ['id' => $l->id, 'name' => $l->fullName(), 'phone' => ClientContact::phone($l->phone), 'stage' => Lead::STAGES[$l->stage] ?? $l->stage]));
     }
 
-    public function show(Lead $lead): Response
+    public function show(Request $request, Lead $lead): Response
     {
+        BranchAccess::authorize($request, $lead->branch_id);
         $lead->load(['treatment:id,name', 'branch:id,name', 'activities.user:id,name']);
 
         return Inertia::render('admin/leads/show', [
@@ -148,13 +163,97 @@ class LeadController extends Controller
                 'created_at' => $a->created_at?->toIso8601String(),
             ]),
             'appointments' => AppointmentController::rows(Appointment::where('lead_id', $lead->id)),
+            // Money is for people who may see the till.
+            'record' => $request->user()->can('pos.view') ? self::record($lead) : null,
             'stages' => Lead::STAGES,
             'statuses' => Appointment::STATUSES,
         ]);
     }
 
+    /**
+     * Every client with full contact details, as CSV. The owner's alone
+     * (clients.contacts), and audited: a client list is what walks out of the
+     * door when someone leaves to set up on their own.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $count = Lead::count();
+        AuditLog::record('clients.export', "Exported the client list ({$count} clients)");
+
+        return response()->streamDownload(function () {
+            $out = fopen('php://output', 'w');
+            Csv::put($out, ['Name', 'Phone', 'Email', 'Stage', 'Source', 'Interested in', 'Branch', 'Marketing consent', 'Since']);
+            Lead::with(['treatment:id,name', 'branch:id,name'])->orderBy('id')->chunk(500, function ($chunk) use ($out) {
+                foreach ($chunk as $lead) {
+                    Csv::put($out, [
+                        $lead->fullName(),
+                        $lead->phone,
+                        $lead->email,
+                        Lead::STAGES[$lead->stage] ?? $lead->stage,
+                        $lead->source,
+                        $lead->treatment?->name,
+                        $lead->branch?->name,
+                        $lead->marketing_consent ? 'yes' : 'no',
+                        $lead->created_at?->toDateString(),
+                    ]);
+                }
+            });
+            fclose($out);
+        }, 'clients-'.now()->toDateString().'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * Shows one client's phone and email in full to someone who sees them
+     * masked, and writes it to the audit log.
+     */
+    public function reveal(Request $request, Lead $lead): JsonResponse
+    {
+        BranchAccess::authorize($request, $lead->branch_id);
+        AuditLog::record('clients.reveal', "Revealed the contact details of {$lead->fullName()}", $lead);
+
+        return response()->json(['email' => $lead->email, 'phone' => $lead->phone]);
+    }
+
+    /**
+     * The client record: visits, what they bought and what they have paid.
+     * Spend is money taken less money given back, from the payments, so a
+     * refunded or unpaid sale does not count as spend.
+     *
+     * @return array<string, mixed>
+     */
+    private static function record(Lead $lead): array
+    {
+        $sales = Sale::where('lead_id', $lead->id)
+            ->with(['items:id,sale_id,description,quantity', 'branch:id,name'])
+            ->latest()
+            ->get(['id', 'reference', 'branch_id', 'total', 'status', 'created_at']);
+        $payments = Payment::whereIn('sale_id', $sales->pluck('id'));
+        $paid = (float) (clone $payments)->where('type', 'payment')->sum('amount') - abs((float) (clone $payments)->where('type', 'refund')->sum('amount'));
+        $visits = Appointment::where('lead_id', $lead->id)->where('status', 'completed');
+        $counted = $sales->whereNotIn('status', ['void', 'refunded']);
+
+        return [
+            'visits' => (clone $visits)->count(),
+            'last_visit' => (clone $visits)->max('starts_at'),
+            'spend' => round($paid, 2),
+            'purchases' => $counted->count(),
+            'statuses' => Sale::STATUSES,
+            'average' => $counted->count() > 0 ? round((float) $counted->sum('total') / $counted->count(), 2) : 0.0,
+            'sales' => $sales->take(20)->map(fn (Sale $s) => [
+                'id' => $s->id,
+                'reference' => $s->reference,
+                'date' => $s->created_at->toIso8601String(),
+                'branch' => $s->branch?->name,
+                'total' => (float) $s->total,
+                'status' => $s->status,
+                'items' => $s->items->map(fn ($i) => $i->quantity > 1 ? "{$i->description} x{$i->quantity}" : $i->description)->join(', '),
+            ])->values(),
+        ];
+    }
+
     public function update(Request $request, Lead $lead): RedirectResponse
     {
+        BranchAccess::authorize($request, $lead->branch_id);
         $data = $request->validate(['stage' => ['required', Rule::in(array_keys(Lead::STAGES))]]);
 
         if ($lead->stage !== $data['stage']) {
@@ -166,10 +265,20 @@ class LeadController extends Controller
         return back()->with('success', 'Stage updated.');
     }
 
+    public function destroy(Lead $lead): RedirectResponse
+    {
+        $name = $lead->fullName();
+        $lead->activities()->delete();
+        $lead->delete();
+        AuditLog::record('leads.delete', "Deleted lead {$name}");
+
+        return to_route('admin.leads.index')->with('success', "Lead {$name} deleted.");
+    }
+
     public function note(Request $request, Lead $lead): RedirectResponse
     {
+        BranchAccess::authorize($request, $lead->branch_id);
         $data = $request->validate(['note' => ['required', 'string', 'max:2000']]);
-
         $this->log($request, $lead, 'note', $data['note']);
 
         return back()->with('success', 'Note added.');

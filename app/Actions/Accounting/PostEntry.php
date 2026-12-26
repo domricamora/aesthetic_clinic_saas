@@ -148,7 +148,8 @@ class PostEntry
         $prefix = 'JE-'.date('Y-m', strtotime($date));
 
         do {
-            $number = $prefix.'-'.str_pad((string) (JournalEntry::withoutGlobalScopes()->where('entry_no', 'like', $prefix.'-%')->count() + 1), 4, '0', STR_PAD_LEFT);
+            $count = JournalEntry::withoutGlobalScopes()->where('entry_no', 'like', $prefix.'-%')->count();
+            $number = $prefix.'-'.str_pad((string) max(1, $count + 1), 4, '0', STR_PAD_LEFT);
         } while (JournalEntry::withoutGlobalScopes()->where('entry_no', $number)->exists());
 
         return $number;

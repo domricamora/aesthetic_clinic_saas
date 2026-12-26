@@ -11,8 +11,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Start times a treatment can be booked at a branch on a day. A slot is open
- * when at least one eligible specialist has no overlapping appointment.
+ * Start times a treatment can be requested at a branch on a day. Times follow
+ * the branch's opening hours so clients can submit a request even while the
+ * team has no eligible or free specialist; staff can assign it afterwards.
  */
 class AvailableSlots
 {
@@ -26,15 +27,12 @@ class AvailableSlots
             return [];
         }
 
-        $specialists = $this->specialists($branch, $specialist);
-        $booked = $this->booked($specialists, $date)->get()->groupBy('specialist_id');
-
         $now = CarbonImmutable::now();
         $close = $date->setTimeFromTimeString($hours[1]);
         $slots = [];
         for ($start = $date->setTimeFromTimeString($hours[0]); $start->addMinutes($treatment->duration_minutes) <= $close; $start = $start->addMinutes(self::STEP_MINUTES)) {
             $end = $start->addMinutes($treatment->duration_minutes);
-            if ($start > $now && $this->freeSpecialist($specialists, $booked, $start, $end) !== null) {
+            if ($start > $now) {
                 $slots[] = $start->format('H:i');
             }
         }
@@ -44,25 +42,29 @@ class AvailableSlots
 
     /**
      * Opening window for a day, or null when closed.
-     * ponytail: fixed hours per weekday; move to a branch_hours table when branches differ more.
      *
      * @return array{0: string, 1: string}|null
      */
     public static function hours(Branch $branch, CarbonImmutable $date): ?array
     {
-        return match (true) {
-            $date->isSunday() => null,
-            $date->isSaturday() => ['10:00', $branch->slug === 'cebu' ? '19:00' : '18:00'],
-            default => ['10:00', $branch->slug === 'cebu' ? '19:00' : '20:00'],
-        };
+        return $branch->hoursOn($date);
     }
 
-    /** @return Collection<int, int> */
-    public function specialists(Branch $branch, ?Specialist $specialist): Collection
+    /**
+     * Who can take the booking: the chosen specialist, or everyone active at the
+     * branch. When the service names the staff who may perform it, only they
+     * qualify; a service with nobody named is open to all.
+     *
+     * @return Collection<int, int>
+     */
+    public function specialists(Branch $branch, ?Specialist $specialist, ?Treatment $treatment = null): Collection
     {
-        return $specialist
+        $ids = $specialist
             ? collect([$specialist->id])
             : $branch->specialists()->where('is_active', true)->orderBy('sort')->pluck('specialists.id');
+        $allowed = $treatment ? $treatment->specialists()->pluck('specialists.id') : collect();
+
+        return $allowed->isEmpty() ? $ids : $ids->intersect($allowed)->values();
     }
 
     /**

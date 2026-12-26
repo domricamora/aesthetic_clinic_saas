@@ -1,825 +1,882 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
-    Camera,
-    Check,
-    Package,
+    ArrowDownUp,
+    ChevronDown,
+    Package as PackageIcon,
     Pencil,
     Plus,
     Search,
-    Trash2,
-    X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Zoomable } from '@/components/lightbox';
+import { ConfirmDelete } from '@/components/admin/confirm-delete';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import { useCan } from '@/lib/admin';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import { formatDate, useCan } from '@/lib/admin';
 import { money } from '@/lib/pos';
 import { cn } from '@/lib/utils';
+import { dashboard } from '@/routes';
 import catalog from '@/routes/admin/catalog';
-import { ServiceCatalogue } from './services';
 import inventory from '@/routes/admin/inventory';
+import offerings from '@/routes/admin/offerings';
+import {
+    PackageEditor,
+    ProductEditor,
+    PromotionEditor,
+    ServiceEditor,
+} from './editors';
+import type {
+    PackageRow,
+    ProductRow,
+    PromotionRow,
+    ServiceRow,
+    Shared,
+} from './editors';
+import type { RecipeProduct, StaffOption } from './recipe-editor';
 
-type Row = {
-    id: number;
-    name: string;
-    sku: string | null;
-    category: string | null;
-    description: string | null;
-    price: number;
-    cost: number;
-    is_active: boolean;
-    on_hand: number;
-    margin: number | null;
-    image: string | null;
-};
+type Tab = 'services' | 'products' | 'packages' | 'promotions';
 
 type Props = {
-    tab: string;
-    products: Row[];
-    services: import('./services').ServiceRow[];
+    tab: Tab;
+    services: ServiceRow[];
+    products: ProductRow[];
+    packages: PackageRow[];
+    promotions: PromotionRow[];
     service_categories: { id: number; name: string }[];
+    recipe_products: (RecipeProduct & { price: number })[];
+    staff: StaffOption[];
     categories: string[];
-    query: string;
-    category: string;
-    status: string;
+    payment_options: Record<string, string>;
+    discounts: Record<string, string>;
     branch: { id: number; name: string };
     branches: { id: number; name: string }[];
-    active: number;
-    out_of_stock: number;
 };
 
-/** What the clinic sells: the things on the shelves, and the things on the menu. */
-function CatalogueTabs({ tab }: { tab: string }) {
-    const tabs = [
-        { key: 'products', label: 'Products' },
-        { key: 'services', label: 'Services' },
-    ];
+/** One row as the list shows it, whatever kind of offering it is. */
+type Line = {
+    id: number;
+    name: string;
+    meta: string;
+    group: string;
+    groupOrder: number;
+    price: number;
+    priceNote?: string;
+    figures: [string, string][];
+    status: { label: string; tone: 'on' | 'off' | 'warn' };
+    state?: string;
+    image: string | null;
+    sold: number;
+    created: string;
+    ends?: string | null;
+};
 
-    return (
-        <div className="flex flex-wrap gap-2">
-            {tabs.map((item) => (
-                <Link
-                    key={item.key}
-                    href={catalog.index({ query: { tab: item.key } }).url}
-                    preserveScroll
-                    className={cn(
-                        'press h-10 border px-4 text-sm',
-                        tab === item.key
-                            ? 'border-plum bg-lilac/60 text-plum'
-                            : 'border-border bg-background hover:bg-mist dark:hover:bg-white/5',
-                    )}
-                >
-                    {item.label}
-                </Link>
-            ))}
-        </div>
-    );
+const TABS: { key: Tab; label: string }[] = [
+    { key: 'services', label: 'Services' },
+    { key: 'products', label: 'Products' },
+    { key: 'packages', label: 'Packages' },
+    { key: 'promotions', label: 'Promotions' },
+];
+
+const SORTS = {
+    category: 'Category',
+    name: 'Name',
+    price: 'Price',
+    sold: 'Best selling',
+    newest: 'Newest',
+    ends: 'Ending soonest',
+} as const;
+type Sort = keyof typeof SORTS;
+
+const STATE_LABEL: Record<
+    PromotionRow['state'],
+    [string, Line['status']['tone']]
+> = {
+    running: ['Running', 'on'],
+    scheduled: ['Starts later', 'warn'],
+    full: ['All places taken', 'warn'],
+    ended: ['Ended', 'off'],
+    off: ['Switched off', 'off'],
+};
+
+const select = 'h-10 border border-border bg-background px-3 text-sm';
+const day = (date: string) =>
+    formatDate(`${date}T12:00:00+08:00`, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+
+function toLines(props: Props): Line[] {
+    const order = new Map(props.service_categories.map((c, i) => [c.name, i]));
+    const pay = props.payment_options;
+
+    switch (props.tab) {
+        case 'services':
+            return props.services.map((s) => ({
+                id: s.id,
+                name: s.name,
+                meta: [
+                    s.subcategory,
+                    `${s.duration_minutes} min`,
+                    s.sessions > 1 && `course of ${s.sessions}`,
+                    s.recipe.length
+                        ? `recipe ${money(s.recipe_cost)}`
+                        : 'no recipe',
+                ]
+                    .filter(Boolean)
+                    .join(' · '),
+                group: s.category ?? 'No category',
+                groupOrder: order.get(s.category ?? '') ?? 999,
+                price: s.promo_price || s.price,
+                priceNote:
+                    s.price <= 0
+                        ? 'On consultation'
+                        : s.promo_price
+                          ? `was ${money(s.price)}`
+                          : undefined,
+                figures: [
+                    ['Sold', String(s.sold)],
+                    ['Booked', String(s.booked)],
+                ],
+                status: s.is_active
+                    ? { label: 'On the menu', tone: 'on' }
+                    : { label: 'Retired', tone: 'off' },
+                image: s.image,
+                sold: s.sold,
+                created: s.created_at ?? '',
+            }));
+        case 'products':
+            return props.products.map((p) => ({
+                id: p.id,
+                name: p.name,
+                meta: [
+                    p.sku ?? 'No SKU',
+                    p.margin !== null && `margin ${p.margin}%`,
+                ]
+                    .filter(Boolean)
+                    .join(' · '),
+                group: p.category || 'Uncategorised',
+                groupOrder: 0,
+                price: p.price,
+                priceNote:
+                    p.price_option === 'scheduled'
+                        ? `Priced by date · cost ${money(p.cost)}`
+                        : p.price_option === 'range'
+                          ? `${money(p.price_from ?? 0)} – ${money(p.price_to ?? 0)} · cost ${money(p.cost)}`
+                          : `cost ${money(p.cost)}`,
+                figures: [
+                    ['On hand', p.on_hand > 0 ? String(p.on_hand) : 'none'],
+                    ['Sold', String(p.sold)],
+                ],
+                status: !p.is_active
+                    ? { label: 'Hidden', tone: 'off' }
+                    : p.on_hand > 0
+                      ? { label: 'On sale', tone: 'on' }
+                      : { label: 'Out of stock', tone: 'warn' },
+                image: p.image,
+                sold: p.sold,
+                created: p.created_at ?? '',
+            }));
+        case 'packages':
+            return props.packages.map((p) => ({
+                id: p.id,
+                name: p.name,
+                meta: p.items.length
+                    ? p.items.map((i) => i.label).join(', ')
+                    : 'Sold as one priced line: add items to put sessions on the client and take stock',
+                group: p.category ?? 'No category',
+                groupOrder: order.get(p.category ?? '') ?? 999,
+                price: p.price,
+                priceNote:
+                    (p.compare_at_price || p.value) > p.price
+                        ? `worth ${money(p.compare_at_price || p.value)}`
+                        : undefined,
+                figures: [
+                    ['Sold', String(p.sold)],
+                    ['Pay', pay[p.payment_option] ?? ''],
+                ],
+                status: !p.is_active
+                    ? { label: 'Hidden', tone: 'off' }
+                    : {
+                          label: p.is_public ? 'On sale' : 'Till only',
+                          tone: 'on',
+                      },
+                image: p.image,
+                sold: p.sold,
+                created: p.created_at ?? '',
+            }));
+        case 'promotions':
+            return props.promotions.map((p) => {
+                const [label, tone] = STATE_LABEL[p.state];
+                const run =
+                    p.starts_on || p.ends_on
+                        ? `${p.starts_on ? day(p.starts_on) : 'Now'} to ${p.ends_on ? day(p.ends_on) : 'open ended'}`
+                        : 'Open ended';
+
+                return {
+                    id: p.id,
+                    name: p.name,
+                    meta: [
+                        p.discount,
+                        run,
+                        p.items.map((i) => i.label).join(', ') || 'No items',
+                    ]
+                        .filter(Boolean)
+                        .join(' · '),
+                    group: label,
+                    groupOrder: Object.keys(STATE_LABEL).indexOf(p.state),
+                    price: p.price,
+                    priceNote:
+                        p.regular > p.price
+                            ? `was ${money(p.regular)}`
+                            : undefined,
+                    figures: [
+                        [
+                            'Clients',
+                            p.max_participants
+                                ? `${p.participants} / ${p.max_participants}`
+                                : String(p.participants),
+                        ],
+                        ['Pay', pay[p.payment_option] ?? ''],
+                    ],
+                    status: { label, tone },
+                    state: p.state,
+                    image: p.image,
+                    sold: p.sold,
+                    created: p.created_at ?? '',
+                    ends: p.ends_on,
+                };
+            });
+    }
 }
 
-const empty = {
-    name: '',
-    sku: '',
-    category: '',
-    description: '',
-    price: '',
-    cost: '',
-    is_active: 1,
-};
-
-export default function CatalogIndex(props: Props) {
+export default function OfferingsIndex(props: Props) {
     const can = useCan();
-    const [adding, setAdding] = useState(false);
-    const [editing, setEditing] = useState<number | null>(null);
-    const [search, setSearch] = useState(props.query);
+    const tab = props.tab;
+    const [query, setQuery] = useState('');
+    const [status, setStatus] = useState('all');
+    const [sort, setSort] = useState<Sort>('category');
+    const [dir, setDir] = useState<'asc' | 'desc'>('asc');
+    const [grouped, setGrouped] = useState(true);
+    const [closed, setClosed] = useState<Set<string>>(new Set());
+    const [editing, setEditing] = useState<number | 'new' | null>(null);
 
-    const create = useForm({ ...empty });
-    const update = useForm({ ...empty });
-    const upload = useRef<HTMLInputElement>(null);
-    const [busy, setBusy] = useState<number | null>(null);
-    const [image, setImage] = useState<Record<number, string | null>>({});
-    const [imageError, setImageError] = useState('');
-
-    const csrf = () =>
-        (document.querySelector('meta[name=csrf-token]') as HTMLMetaElement)
-            ?.content ?? '';
-
-    const sendPhoto = (row: Row, file: File) => {
-        const body = new FormData();
-        body.append('photo', file);
-        setBusy(row.id);
-        setImageError('');
-        fetch(catalog.products.photo(row.id).url, {
-            method: 'POST',
-            body,
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrf(),
-            },
-        })
-            .then(async (response) => {
-                const payload = await response.json();
-                if (!response.ok) {
-                    setImageError(
-                        payload.message ?? 'That photo did not upload.',
-                    );
-                } else {
-                    setImage((current) => ({
-                        ...current,
-                        [row.id]: payload.url,
-                    }));
-                }
-            })
-            .catch(() => setImageError('That photo did not upload.'))
-            .finally(() => setBusy(null));
+    const shared: Shared = {
+        categories: props.service_categories,
+        productCategories: props.categories,
+        recipeProducts: props.recipe_products,
+        staff: props.staff,
+        paymentOptions: props.payment_options,
+        discounts: props.discounts,
+        options: {
+            service: props.services
+                .filter((s) => s.is_active)
+                .map((s) => ({
+                    id: s.id,
+                    name: s.name,
+                    price: s.price,
+                    cost: s.recipe_cost,
+                })),
+            product: props.recipe_products.map((p) => ({
+                id: p.id,
+                name: p.name,
+                price: p.price,
+                cost: p.cost,
+            })),
+            package: props.packages
+                .filter((p) => p.is_active)
+                .map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                    price: p.price,
+                    cost: p.cost,
+                })),
+        },
     };
 
-    const clearPhoto = (row: Row) => {
-        setBusy(row.id);
-        setImageError('');
-        fetch(catalog.products.photo.destroy(row.id).url, {
-            method: 'DELETE',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrf(),
-            },
-        })
-            .then(() => setImage((current) => ({ ...current, [row.id]: null })))
-            .catch(() => setImageError('That photo did not remove.'))
-            .finally(() => setBusy(null));
-    };
+    const lines = useMemo(() => toLines(props), [props]);
 
-    const url = (extra: Record<string, string | number | undefined>) =>
-        catalog.index({
-            query: {
-                q: search || undefined,
-                category: props.category || undefined,
-                status: props.status === 'all' ? undefined : props.status,
-                branch: props.branch.id,
-                ...extra,
-            },
-        }).url;
+    const statuses: [string, string][] =
+        tab === 'promotions'
+            ? [
+                  ['all', 'Every state'],
+                  ...Object.entries(STATE_LABEL).map(
+                      ([k, [l]]) => [k, l] as [string, string],
+                  ),
+              ]
+            : [
+                  ['all', 'All'],
+                  ['on', tab === 'services' ? 'On the menu' : 'On sale'],
+                  ['off', tab === 'services' ? 'Retired' : 'Hidden'],
+                  ...(tab !== 'services'
+                      ? [
+                            [
+                                'warn',
+                                tab === 'products'
+                                    ? 'Out of stock'
+                                    : 'No items yet',
+                            ] as [string, string],
+                        ]
+                      : []),
+              ];
 
-    const startEdit = (row: Row) => {
-        setEditing(row.id);
-        update.setData({
-            name: row.name,
-            sku: row.sku ?? '',
-            category: row.category ?? '',
-            description: row.description ?? '',
-            price: String(row.price),
-            cost: String(row.cost),
-            is_active: row.is_active ? 1 : 0,
+    const visible = useMemo(() => {
+        const term = query.trim().toLowerCase();
+        const filtered = lines.filter((l) => {
+            if (
+                term &&
+                !`${l.name} ${l.meta} ${l.group}`.toLowerCase().includes(term)
+            ) {
+                return false;
+            }
+            if (status === 'all') return true;
+
+            return tab === 'promotions'
+                ? l.state === status
+                : l.status.tone === status;
         });
+        const sign = dir === 'asc' ? 1 : -1;
+        const by: Record<Sort, (a: Line, b: Line) => number> = {
+            category: (a, b) =>
+                a.groupOrder - b.groupOrder ||
+                a.group.localeCompare(b.group) ||
+                a.name.localeCompare(b.name),
+            name: (a, b) => a.name.localeCompare(b.name),
+            price: (a, b) => a.price - b.price,
+            sold: (a, b) => a.sold - b.sold,
+            newest: (a, b) => a.created.localeCompare(b.created),
+            ends: (a, b) => (a.ends ?? '9999').localeCompare(b.ends ?? '9999'),
+        };
+
+        return [...filtered].sort((a, b) => by[sort](a, b) * sign);
+    }, [lines, query, status, sort, dir, tab]);
+
+    const groups = useMemo((): [string, Line[]][] => {
+        if (!grouped) return [['All', visible]];
+        const map = new Map<string, Line[]>();
+        // Groups in their own order; rows inside keep the chosen sort.
+        [...visible]
+            .sort(
+                (a, b) =>
+                    a.groupOrder - b.groupOrder ||
+                    a.group.localeCompare(b.group),
+            )
+            .forEach((l) => map.set(l.group, []));
+        visible.forEach((l) => map.get(l.group)?.push(l));
+
+        return [...map.entries()];
+    }, [visible, grouped]);
+
+    const toggle = (g: string) =>
+        setClosed((c) => {
+            const next = new Set(c);
+            if (next.has(g)) next.delete(g);
+            else next.add(g);
+
+            return next;
+        });
+
+    const switchTab = (key: Tab) => {
+        setStatus('all');
+        setQuery('');
+        setSort('category');
+        setDir('asc');
+        setClosed(new Set());
+        router.get(
+            catalog.index({ query: { tab: key, branch: props.branch.id } }).url,
+            {},
+            { preserveScroll: true },
+        );
     };
 
-    const stat = (label: string, value: string, note?: string) => (
-        <div className="border border-border bg-background px-4 py-3">
-            <p className="text-sm text-muted-foreground">{label}</p>
-            <p className="font-display text-2xl tabular-nums">{value}</p>
-            {note && <p className="text-xs text-muted-foreground">{note}</p>}
-        </div>
-    );
+    const counts: Record<Tab, number> = {
+        services: props.services.length,
+        products: props.products.length,
+        packages: props.packages.length,
+        promotions: props.promotions.length,
+    };
+
+    const deleteUrl = (id: number) =>
+        ({
+            services: catalog.services.destroy(id).url,
+            products: catalog.destroy(id).url,
+            packages: offerings.packages.destroy(id).url,
+            promotions: offerings.promotions.destroy(id).url,
+        })[tab];
+
+    const deleteNote = (l: Line) =>
+        ({
+            services:
+                'Receipts and bookings keep its name. Its recipe and staff list go with it.',
+            products:
+                'Receipts keep its name. Its stock, stock history and place on recipes and packages go with it.',
+            packages:
+                'Receipts keep its name, and clients keep the sessions they bought.',
+            promotions: 'Receipts keep its name.',
+        })[tab] + (l.sold ? ` Sold ${l.sold} times.` : '');
+
+    const singular = {
+        services: 'service',
+        products: 'product',
+        packages: 'package',
+        promotions: 'promotion',
+    }[tab];
+    const editorTitle =
+        editing === 'new'
+            ? `Add a ${singular}`
+            : (lines.find((l) => l.id === editing)?.name ?? '');
+    const close = () => setEditing(null);
 
     return (
         <>
-            <Head title="Catalogue" />
+            <Head title="Offerings" />
             <div className="flex flex-1 flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
                 <header className="flex flex-wrap items-end justify-between gap-4">
                     <div>
-                        <p className="text-sm text-muted-foreground">
-                            {props.branch.name}
-                        </p>
-                        <h1 className="mt-1 font-display text-3xl md:text-4xl">
-                            Catalogue
+                        <h1 className="font-display text-3xl md:text-4xl">
+                            Offerings
                         </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            What the counter sells. A price changed here is what
-                            the register charges from its next load, and
-                            receipts already printed keep the price they were
-                            sold at.
+                        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                            Everything the clinic sells: services, products,
+                            packages and promotions. A price changed here is
+                            what the till charges from its next load; receipts
+                            keep the price they were sold at.
                         </p>
                     </div>
-
-                    {imageError && (
-                        <p className="text-sm text-destructive">{imageError}</p>
-                    )}
                     <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                            href={inventory.index().url}
-                            className="press inline-flex h-10 items-center gap-2 border border-border bg-background px-4 text-sm hover:bg-mist dark:hover:bg-white/5"
-                        >
-                            <Package className="h-4 w-4" />
-                            Stock
-                        </Link>
-                        {can('inventory.create') && (
+                        {tab === 'products' && (
+                            <>
+                                <select
+                                    value={props.branch.id}
+                                    aria-label="Stock at branch"
+                                    className={select}
+                                    onChange={(e) =>
+                                        router.get(
+                                            catalog.index({
+                                                query: {
+                                                    tab,
+                                                    branch: Number(
+                                                        e.target.value,
+                                                    ),
+                                                },
+                                            }).url,
+                                            {},
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    {props.branches.map((b) => (
+                                        <option key={b.id} value={b.id}>
+                                            Stock at {b.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <Link
+                                    href={inventory.index().url}
+                                    className="press inline-flex h-10 items-center gap-2 border border-border px-4 text-sm hover:bg-mist"
+                                >
+                                    <PackageIcon
+                                        className="size-4"
+                                        aria-hidden
+                                    />
+                                    Stock
+                                </Link>
+                            </>
+                        )}
+                        {can('offerings.create') && (
                             <Button
-                                type="button"
-                                onClick={() => setAdding((v) => !v)}
                                 className="h-10 bg-plum text-white hover:bg-plum-deep"
+                                onClick={() => setEditing('new')}
                             >
-                                {adding ? (
-                                    <X className="h-4 w-4" />
-                                ) : (
-                                    <Plus className="h-4 w-4" />
-                                )}
-                                {adding ? 'Cancel' : 'Add item'}
+                                <Plus className="size-4" aria-hidden /> Add{' '}
+                                {singular}
                             </Button>
                         )}
                     </div>
                 </header>
 
-                <div className="grid gap-3 sm:grid-cols-3">
-                    {stat('Items', String(props.products.length))}
-                    {stat(
-                        'On sale',
-                        String(props.active),
-                        'shown at the register',
-                    )}
-                    {stat(
-                        'Out of stock',
-                        String(props.out_of_stock),
-                        'sellable but nothing on the shelf',
+                <nav
+                    aria-label="Offerings"
+                    className="flex overflow-x-auto border-b border-border"
+                >
+                    {TABS.map((t) => (
+                        <button
+                            key={t.key}
+                            type="button"
+                            onClick={() => switchTab(t.key)}
+                            aria-current={tab === t.key ? 'page' : undefined}
+                            className={cn(
+                                '-mb-px shrink-0 border-b-2 px-4 py-3 text-sm whitespace-nowrap transition-colors duration-150 ease-out',
+                                tab === t.key
+                                    ? 'border-plum font-medium text-plum'
+                                    : 'border-transparent text-muted-foreground hover:text-foreground',
+                            )}
+                        >
+                            {t.label}{' '}
+                            <span className="tabular-nums opacity-70">
+                                {counts[t.key]}
+                            </span>
+                        </button>
+                    ))}
+                </nav>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative w-full sm:w-72">
+                        <Search
+                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden
+                        />
+                        <Input
+                            type="search"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder={`Search ${tab}`}
+                            aria-label={`Search ${tab}`}
+                            className="h-10 pl-9"
+                        />
+                    </div>
+                    <select
+                        value={status}
+                        onChange={(e) => setStatus(e.target.value)}
+                        aria-label="Show"
+                        className={select}
+                    >
+                        {statuses.map(([k, l]) => (
+                            <option key={k} value={k}>
+                                {l}
+                            </option>
+                        ))}
+                    </select>
+                    <label className="flex items-center gap-2 text-sm">
+                        <span className="text-muted-foreground">Order by</span>
+                        <select
+                            value={sort}
+                            onChange={(e) => setSort(e.target.value as Sort)}
+                            className={select}
+                        >
+                            {Object.entries(SORTS)
+                                .filter(
+                                    ([k]) =>
+                                        k !== 'ends' || tab === 'promotions',
+                                )
+                                .map(([k, l]) => (
+                                    <option key={k} value={k}>
+                                        {k === 'category' &&
+                                        tab === 'promotions'
+                                            ? 'State'
+                                            : l}
+                                    </option>
+                                ))}
+                        </select>
+                    </label>
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        className="size-10"
+                        onClick={() =>
+                            setDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+                        }
+                        aria-label={
+                            dir === 'asc'
+                                ? 'Sorted ascending, switch to descending'
+                                : 'Sorted descending, switch to ascending'
+                        }
+                        title={dir === 'asc' ? 'Ascending' : 'Descending'}
+                    >
+                        <ArrowDownUp
+                            className={cn(
+                                'size-4 transition-transform duration-200 ease-out',
+                                dir === 'desc' && 'rotate-180',
+                            )}
+                            aria-hidden
+                        />
+                    </Button>
+                    <label className="flex h-10 items-center gap-2 border border-border px-3 text-sm">
+                        <input
+                            type="checkbox"
+                            checked={grouped}
+                            onChange={(e) => setGrouped(e.target.checked)}
+                        />
+                        Group by {tab === 'promotions' ? 'state' : 'category'}
+                    </label>
+                    {grouped && groups.length > 1 && (
+                        <div className="flex gap-1 text-sm">
+                            <button
+                                type="button"
+                                className="px-2 py-1 text-muted-foreground hover:text-foreground"
+                                onClick={() => setClosed(new Set())}
+                            >
+                                Expand all
+                            </button>
+                            <button
+                                type="button"
+                                className="px-2 py-1 text-muted-foreground hover:text-foreground"
+                                onClick={() =>
+                                    setClosed(new Set(groups.map(([g]) => g)))
+                                }
+                            >
+                                Collapse all
+                            </button>
+                        </div>
                     )}
                 </div>
 
-                <CatalogueTabs tab={props.tab} />
-
-                {props.tab === 'services' ? (
-                    <ServiceCatalogue
-                        services={props.services}
-                        categories={props.service_categories}
-                        canEdit={can('inventory.create')}
-                    />
+                {visible.length === 0 ? (
+                    <p className="py-10 text-muted-foreground">
+                        {lines.length === 0
+                            ? `No ${tab} yet.`
+                            : 'Nothing matches that search.'}
+                    </p>
                 ) : (
-                    <>
-                        {adding && (
-                            <form
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    create.post(catalog.store().url, {
-                                        preserveScroll: true,
-                                        onSuccess: () => {
-                                            create.reset();
-                                            setAdding(false);
-                                        },
-                                    });
-                                }}
-                                className="grid max-w-4xl gap-4 border border-border bg-background p-6 sm:grid-cols-3"
+                    <div className="space-y-3">
+                        {groups.map(([group, rows]) => (
+                            <section
+                                key={group}
+                                className="border border-border"
                             >
-                                <div className="grid gap-1 sm:col-span-2">
-                                    <Label htmlFor="new-name">Name</Label>
-                                    <Input
-                                        id="new-name"
-                                        value={create.data.name}
-                                        onChange={(e) =>
-                                            create.setData(
-                                                'name',
-                                                e.target.value,
-                                            )
-                                        }
-                                        placeholder="Vitamin C Serum 30ml"
-                                        required
-                                    />
-                                    {create.errors.name && (
-                                        <p className="text-sm text-destructive">
-                                            {create.errors.name}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label htmlFor="new-sku">SKU</Label>
-                                    <Input
-                                        id="new-sku"
-                                        value={create.data.sku}
-                                        onChange={(e) =>
-                                            create.setData(
-                                                'sku',
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                    {create.errors.sku && (
-                                        <p className="text-sm text-destructive">
-                                            {create.errors.sku}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label htmlFor="new-category">
-                                        Category
-                                    </Label>
-                                    <Input
-                                        id="new-category"
-                                        value={create.data.category}
-                                        onChange={(e) =>
-                                            create.setData(
-                                                'category',
-                                                e.target.value,
-                                            )
-                                        }
-                                        placeholder="Serum"
-                                    />
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label htmlFor="new-price">Price</Label>
-                                    <Input
-                                        id="new-price"
-                                        type="number"
-                                        min={0}
-                                        step="0.01"
-                                        value={create.data.price}
-                                        onChange={(e) =>
-                                            create.setData(
-                                                'price',
-                                                e.target.value,
-                                            )
-                                        }
-                                        required
-                                    />
-                                    {create.errors.price && (
-                                        <p className="text-sm text-destructive">
-                                            {create.errors.price}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label htmlFor="new-cost">Cost</Label>
-                                    <Input
-                                        id="new-cost"
-                                        type="number"
-                                        min={0}
-                                        step="0.01"
-                                        value={create.data.cost}
-                                        onChange={(e) =>
-                                            create.setData(
-                                                'cost',
-                                                e.target.value,
-                                            )
-                                        }
-                                        required
-                                    />
-                                    {create.errors.cost && (
-                                        <p className="text-sm text-destructive">
-                                            {create.errors.cost}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="grid gap-1 sm:col-span-3">
-                                    <Label htmlFor="new-description">
-                                        Description
-                                    </Label>
-                                    <Input
-                                        id="new-description"
-                                        value={create.data.description}
-                                        onChange={(e) =>
-                                            create.setData(
-                                                'description',
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                </div>
-                                <p className="text-sm text-muted-foreground sm:col-span-3">
-                                    It goes on sale straight away, but there is
-                                    nothing on the shelf until you receive
-                                    stock.
-                                </p>
-                                <div className="flex gap-2 sm:col-span-3">
-                                    <Button
-                                        type="submit"
-                                        disabled={create.processing}
-                                        className="h-10 bg-plum text-white hover:bg-plum-deep"
-                                    >
-                                        {create.processing && <Spinner />}
-                                        Add item
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => setAdding(false)}
-                                        className="h-10"
-                                    >
-                                        Cancel
-                                    </Button>
-                                </div>
-                            </form>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            <form
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    router.get(url({}), {
-                                        preserveScroll: true,
-                                    });
-                                }}
-                                className="relative flex-1"
-                            >
-                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <Input
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Search by name or SKU"
-                                    aria-label="Search by name or SKU"
-                                    className="h-10 pl-9"
-                                />
-                            </form>
-                            <select
-                                value={props.category}
-                                onChange={(e) =>
-                                    router.get(
-                                        url({
-                                            category:
-                                                e.target.value || undefined,
-                                        }),
-                                        { preserveScroll: true },
-                                    )
-                                }
-                                aria-label="Category"
-                                className="h-10 border border-border bg-background px-3 text-sm"
-                            >
-                                <option value="">All categories</option>
-                                {props.categories.map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </select>
-                            <select
-                                value={props.status}
-                                onChange={(e) =>
-                                    router.get(
-                                        url({ status: e.target.value }),
-                                        {
-                                            preserveScroll: true,
-                                        },
-                                    )
-                                }
-                                aria-label="Status"
-                                className="h-10 border border-border bg-background px-3 text-sm"
-                            >
-                                <option value="all">All items</option>
-                                <option value="active">On sale</option>
-                                <option value="inactive">Hidden</option>
-                            </select>
-                            <select
-                                value={props.branch.id}
-                                onChange={(e) =>
-                                    router.get(
-                                        url({ branch: Number(e.target.value) }),
-                                        { preserveScroll: true },
-                                    )
-                                }
-                                aria-label="Branch"
-                                className="h-10 border border-border bg-background px-3 text-sm"
-                            >
-                                {props.branches.map((b) => (
-                                    <option key={b.id} value={b.id}>
-                                        {b.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="overflow-x-auto border border-border">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="border-b border-border text-left text-muted-foreground">
-                                        <th className="px-4 py-3 font-normal">
-                                            Item
-                                        </th>
-                                        <th className="px-4 py-3 text-right font-normal">
-                                            Price
-                                        </th>
-                                        <th className="px-4 py-3 text-right font-normal">
-                                            Cost
-                                        </th>
-                                        <th className="px-4 py-3 text-right font-normal">
-                                            Margin
-                                        </th>
-                                        <th className="px-4 py-3 text-right font-normal">
-                                            On hand
-                                        </th>
-                                        <th className="px-4 py-3 font-normal">
-                                            Status
-                                        </th>
-                                        {can('inventory.create') && (
-                                            <th className="px-4 py-3 font-normal" />
-                                        )}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {props.products.map((row) =>
-                                        editing === row.id ? (
-                                            <tr
-                                                key={row.id}
-                                                className="border-b border-border bg-lilac/20"
-                                            >
-                                                <td
-                                                    className="px-4 py-3"
-                                                    colSpan={2}
-                                                >
-                                                    <div className="grid gap-2">
-                                                        <Input
-                                                            aria-label="Name"
-                                                            value={
-                                                                update.data.name
-                                                            }
-                                                            onChange={(e) =>
-                                                                update.setData(
-                                                                    'name',
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                        />
-                                                        <Input
-                                                            aria-label="SKU"
-                                                            placeholder="SKU"
-                                                            value={
-                                                                update.data.sku
-                                                            }
-                                                            onChange={(e) =>
-                                                                update.setData(
-                                                                    'sku',
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                        />
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    <Input
-                                                        aria-label="Price"
-                                                        type="number"
-                                                        min={0}
-                                                        step="0.01"
-                                                        value={
-                                                            update.data.price
-                                                        }
-                                                        onChange={(e) =>
-                                                            update.setData(
-                                                                'price',
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                    />
-                                                    {update.errors.price && (
-                                                        <p className="text-xs text-destructive">
-                                                            {
-                                                                update.errors
-                                                                    .price
-                                                            }
-                                                        </p>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    <Input
-                                                        aria-label="Cost"
-                                                        type="number"
-                                                        min={0}
-                                                        step="0.01"
-                                                        value={update.data.cost}
-                                                        onChange={(e) =>
-                                                            update.setData(
-                                                                'cost',
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                    />
-                                                </td>
-                                                <td
-                                                    className="px-4 py-3"
-                                                    colSpan={2}
-                                                >
-                                                    <label className="flex items-center gap-2 text-sm">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={
-                                                                update.data
-                                                                    .is_active ===
-                                                                1
-                                                            }
-                                                            onChange={(e) =>
-                                                                update.setData(
-                                                                    'is_active',
-                                                                    e.target
-                                                                        .checked
-                                                                        ? 1
-                                                                        : 0,
-                                                                )
-                                                            }
-                                                        />
-                                                        On sale
-                                                    </label>
-                                                </td>
-                                                <td className="px-4 py-3 text-right">
-                                                    <div className="flex justify-end gap-2">
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            disabled={
-                                                                update.processing
-                                                            }
-                                                            onClick={() =>
-                                                                update.patch(
-                                                                    catalog.update(
-                                                                        row.id,
-                                                                    ).url,
-                                                                    {
-                                                                        preserveScroll: true,
-                                                                        onSuccess:
-                                                                            () =>
-                                                                                setEditing(
-                                                                                    null,
-                                                                                ),
-                                                                    },
-                                                                )
-                                                            }
-                                                            className="bg-plum text-white hover:bg-plum-deep"
-                                                        >
-                                                            {update.processing ? (
-                                                                <Spinner />
-                                                            ) : (
-                                                                <Check className="h-3 w-3" />
-                                                            )}
-                                                            Save
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() =>
-                                                                setEditing(null)
-                                                            }
-                                                        >
-                                                            <X className="h-3 w-3" />
-                                                        </Button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ) : (
-                                            <tr
-                                                key={row.id}
-                                                className="border-b border-border last:border-0"
-                                            >
-                                                <td className="px-4 py-3">
-                                                    <Link
-                                                        href={
-                                                            inventory.product(
-                                                                row.id,
-                                                            ).url
-                                                        }
-                                                        className="underline underline-offset-4 hover:text-plum"
-                                                    >
-                                                        {row.name}
-                                                    </Link>
-                                                    <span className="block text-xs text-muted-foreground">
-                                                        {row.sku ?? 'No SKU'}
-                                                        {row.category
-                                                            ? ` · ${row.category}`
-                                                            : ''}
-                                                    </span>
-                                                </td>
-                                                <td className="px-4 py-3 text-right tabular-nums">
-                                                    {money(row.price)}
-                                                </td>
-                                                <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
-                                                    {money(row.cost)}
-                                                </td>
-                                                <td className="px-4 py-3 text-right tabular-nums">
-                                                    {row.margin === null ? (
-                                                        '—'
-                                                    ) : (
-                                                        <span
-                                                            className={cn(
-                                                                row.margin <
-                                                                    0 &&
-                                                                    'text-destructive',
-                                                            )}
-                                                        >
-                                                            {row.margin}%
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3 text-right tabular-nums">
-                                                    {row.on_hand > 0 ? (
-                                                        row.on_hand
-                                                    ) : (
-                                                        <span className="text-gold-deep">
-                                                            none
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    <span
-                                                        className={cn(
-                                                            'inline-flex border px-2 py-1 text-xs',
-                                                            row.is_active
-                                                                ? 'border-plum/30 bg-lilac/60 text-plum'
-                                                                : 'border-border bg-background text-muted-foreground',
-                                                        )}
-                                                    >
-                                                        {row.is_active
-                                                            ? 'On sale'
-                                                            : 'Hidden'}
-                                                    </span>
-                                                </td>
-                                                {can('inventory.create') && (
-                                                    <td className="px-4 py-3 text-right">
-                                                        <input
-                                                            ref={upload}
-                                                            type="file"
-                                                            accept="image/jpeg,image/png,image/webp"
-                                                            className="hidden"
-                                                            onChange={(
-                                                                event,
-                                                            ) => {
-                                                                const file =
-                                                                    event.target
-                                                                        .files?.[0];
-                                                                if (file)
-                                                                    sendPhoto(
-                                                                        row,
-                                                                        file,
-                                                                    );
-                                                                event.target.value =
-                                                                    '';
-                                                            }}
-                                                        />
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            onClick={() =>
-                                                                startEdit(row)
-                                                            }
-                                                            aria-label={`Edit ${row.name}`}
-                                                        >
-                                                            <Pencil className="h-4 w-4" />
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            disabled={
-                                                                busy === row.id
-                                                            }
-                                                            onClick={() =>
-                                                                upload.current?.click()
-                                                            }
-                                                            aria-label={`Upload a photo for ${row.name}`}
-                                                        >
-                                                            {busy === row.id ? (
-                                                                <Spinner />
-                                                            ) : (
-                                                                <Camera className="h-4 w-4" />
-                                                            )}
-                                                        </Button>
-                                                        {(image[row.id] ??
-                                                            row.image) && (
+                                {grouped && (
+                                    <h2>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggle(group)}
+                                            aria-expanded={!closed.has(group)}
+                                            className="flex w-full items-center justify-between gap-3 bg-muted/40 px-4 py-3 text-left transition-colors duration-150 ease-out hover:bg-muted"
+                                        >
+                                            <span className="font-medium">
+                                                {group}{' '}
+                                                <span className="text-sm font-normal text-muted-foreground tabular-nums">
+                                                    {rows.length}
+                                                </span>
+                                            </span>
+                                            <ChevronDown
+                                                className={cn(
+                                                    'size-4 transition-transform duration-200 ease-out',
+                                                    closed.has(group) &&
+                                                        '-rotate-90',
+                                                )}
+                                                aria-hidden
+                                            />
+                                        </button>
+                                    </h2>
+                                )}
+                                {!closed.has(group) && (
+                                    <ul className="reveal divide-y divide-border">
+                                        {rows.map((l) => (
+                                            <Row
+                                                key={l.id}
+                                                line={l}
+                                                actions={
+                                                    <>
+                                                        {can(
+                                                            'offerings.edit',
+                                                        ) && (
                                                             <Button
-                                                                type="button"
                                                                 size="sm"
                                                                 variant="ghost"
-                                                                disabled={
-                                                                    busy ===
-                                                                    row.id
-                                                                }
                                                                 onClick={() =>
-                                                                    clearPhoto(
-                                                                        row,
+                                                                    setEditing(
+                                                                        l.id,
                                                                     )
                                                                 }
-                                                                aria-label={`Remove the photo for ${row.name}`}
+                                                                aria-label={`Edit ${l.name}`}
                                                             >
-                                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                                <Pencil className="size-4" />
                                                             </Button>
                                                         )}
-                                                    </td>
-                                                )}
-                                            </tr>
-                                        ),
-                                    )}
-                                    {props.products.length === 0 && (
-                                        <tr>
-                                            <td
-                                                colSpan={7}
-                                                className="px-4 py-10 text-center text-muted-foreground"
-                                            >
-                                                Nothing matches those filters.
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </>
+                                                        {can(
+                                                            'offerings.delete',
+                                                        ) && (
+                                                            <ConfirmDelete
+                                                                name={l.name}
+                                                                url={deleteUrl(
+                                                                    l.id,
+                                                                )}
+                                                                note={deleteNote(
+                                                                    l,
+                                                                )}
+                                                            />
+                                                        )}
+                                                    </>
+                                                }
+                                            />
+                                        ))}
+                                    </ul>
+                                )}
+                            </section>
+                        ))}
+                    </div>
                 )}
             </div>
+
+            <Sheet
+                open={editing !== null}
+                onOpenChange={(open) => !open && close()}
+            >
+                <SheetContent className="w-full overflow-y-auto data-[state=closed]:duration-200 data-[state=open]:duration-250 sm:max-w-2xl">
+                    <SheetHeader className="px-5 pt-5 pb-0">
+                        <SheetTitle className="pr-8 font-display text-2xl font-normal">
+                            {editorTitle}
+                        </SheetTitle>
+                        <SheetDescription>
+                            {editing === 'new'
+                                ? 'Fields marked optional can be left blank.'
+                                : 'Changes apply from the next sale.'}
+                        </SheetDescription>
+                    </SheetHeader>
+                    <div className="px-5">
+                        {editing !== null && (
+                            <Editor
+                                tab={tab}
+                                id={editing}
+                                props={props}
+                                shared={shared}
+                                onDone={close}
+                            />
+                        )}
+                    </div>
+                </SheetContent>
+            </Sheet>
         </>
     );
 }
+
+function Editor({
+    tab,
+    id,
+    props,
+    shared,
+    onDone,
+}: {
+    tab: Tab;
+    id: number | 'new';
+    props: Props;
+    shared: Shared;
+    onDone: () => void;
+}) {
+    const find = <T extends { id: number }>(rows: T[]) =>
+        id === 'new' ? undefined : rows.find((r) => r.id === id);
+    const key = String(id);
+
+    switch (tab) {
+        case 'services':
+            return (
+                <ServiceEditor
+                    key={key}
+                    row={find(props.services)}
+                    shared={shared}
+                    onDone={onDone}
+                />
+            );
+        case 'products':
+            return (
+                <ProductEditor
+                    key={key}
+                    row={find(props.products)}
+                    shared={shared}
+                    onDone={onDone}
+                />
+            );
+        case 'packages':
+            return (
+                <PackageEditor
+                    key={key}
+                    row={find(props.packages)}
+                    shared={shared}
+                    onDone={onDone}
+                />
+            );
+        case 'promotions':
+            return (
+                <PromotionEditor
+                    key={key}
+                    row={find(props.promotions)}
+                    shared={shared}
+                    onDone={onDone}
+                />
+            );
+    }
+}
+
+const TONE = {
+    on: 'border-plum/30 bg-lilac/60 text-plum',
+    off: 'border-border text-muted-foreground',
+    warn: 'border-gold text-gold-deep',
+};
+
+function Row({ line, actions }: { line: Line; actions: ReactNode }) {
+    return (
+        <li className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 xl:grid-cols-[3rem_minmax(0,1fr)_8rem_12rem_9rem_auto]">
+            <div className="size-12 overflow-hidden border border-border bg-muted">
+                {line.image ? (
+                    <Zoomable
+                        src={line.image}
+                        alt={line.name}
+                        className="block size-full"
+                    >
+                        <img
+                            src={line.image}
+                            alt=""
+                            loading="lazy"
+                            className="size-full object-cover"
+                        />
+                    </Zoomable>
+                ) : (
+                    <span
+                        aria-hidden
+                        className="grid size-full place-items-center text-xs text-muted-foreground"
+                    >
+                        {line.name.slice(0, 1)}
+                    </span>
+                )}
+            </div>
+            <div className="min-w-0">
+                <p className="truncate font-medium">{line.name}</p>
+                <p className="line-clamp-2 text-xs text-muted-foreground">
+                    {line.meta}
+                </p>
+            </div>
+            <div className="text-right tabular-nums">
+                <p>{line.price > 0 ? money(line.price) : 'No price'}</p>
+                {line.priceNote && (
+                    <p className="text-xs text-muted-foreground">
+                        {line.priceNote}
+                    </p>
+                )}
+            </div>
+            <dl className="col-span-2 col-start-2 flex gap-4 text-xs xl:col-span-1 xl:col-start-auto">
+                {line.figures.map(([k, v]) => (
+                    <div key={k} className="min-w-0">
+                        <dt className="text-muted-foreground">{k}</dt>
+                        <dd className="truncate tabular-nums">{v}</dd>
+                    </div>
+                ))}
+            </dl>
+            <span
+                className={cn(
+                    'hidden w-fit border px-2 py-1 text-xs xl:inline-flex',
+                    TONE[line.status.tone],
+                )}
+            >
+                {line.status.label}
+            </span>
+            <div className="col-start-3 row-start-2 flex justify-end gap-1 xl:col-start-auto xl:row-start-auto">
+                {actions}
+            </div>
+        </li>
+    );
+}
+
+OfferingsIndex.layout = {
+    breadcrumbs: [
+        { title: 'Dashboard', href: dashboard() },
+        { title: 'Offerings', href: catalog.index() },
+    ],
+};

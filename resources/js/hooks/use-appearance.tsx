@@ -1,5 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
+/**
+ * Light, dark or the device setting, for the office only. The public site,
+ * sign-in and kiosk always render light: the html element carries
+ * data-surface="office" on office pages (set by app.blade.php on first paint
+ * and by setThemeSurface on every Inertia visit), and the dark class is only
+ * applied while it does.
+ */
 export type ResolvedAppearance = 'light' | 'dark';
 export type Appearance = ResolvedAppearance | 'system';
 
@@ -12,44 +19,49 @@ export type UseAppearanceReturn = {
 const listeners = new Set<() => void>();
 let currentAppearance: Appearance = 'system';
 
-const prefersDark = (): boolean => {
-    if (typeof window === 'undefined') {
-        return false;
-    }
+/** Office pages: the dashboard, admin and settings (everything AppLayout wraps). */
+export const isOfficePage = (component: string): boolean =>
+    component === 'dashboard' ||
+    component.startsWith('admin/') ||
+    component.startsWith('settings/');
 
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
-};
+const mediaQuery = (): MediaQueryList | null =>
+    typeof window === 'undefined'
+        ? null
+        : window.matchMedia('(prefers-color-scheme: dark)');
 
-const setCookie = (name: string, value: string, days = 365): void => {
+const isDarkMode = (appearance: Appearance): boolean =>
+    appearance === 'dark' ||
+    (appearance === 'system' && Boolean(mediaQuery()?.matches));
+
+const onOffice = (): boolean =>
+    typeof document !== 'undefined' &&
+    document.documentElement.dataset.surface === 'office';
+
+const applyTheme = (): void => {
     if (typeof document === 'undefined') {
         return;
     }
 
-    const maxAge = days * 24 * 60 * 60;
-    document.cookie = `${name}=${value};path=/;max-age=${maxAge};SameSite=Lax`;
+    const dark = onOffice() && isDarkMode(currentAppearance);
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
 };
 
-const getStoredAppearance = (): Appearance => {
-    if (typeof window === 'undefined') {
+const setCookie = (value: string): void => {
+    document.cookie = `appearance=${value};path=/;max-age=${365 * 24 * 60 * 60};SameSite=Lax`;
+};
+
+const readStored = (): Appearance => {
+    try {
+        const stored = localStorage.getItem('appearance');
+
+        return stored === 'light' || stored === 'dark' || stored === 'system'
+            ? stored
+            : 'system';
+    } catch {
         return 'system';
     }
-
-    return (localStorage.getItem('appearance') as Appearance) || 'system';
-};
-
-const isDarkMode = (appearance: Appearance): boolean => {
-    return appearance === 'dark' || (appearance === 'system' && prefersDark());
-};
-
-const applyTheme = (appearance: Appearance): void => {
-    if (typeof document === 'undefined') {
-        return;
-    }
-
-    const isDark = isDarkMode(appearance);
-
-    document.documentElement.classList.toggle('dark', isDark);
-    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
 };
 
 const subscribe = (callback: () => void) => {
@@ -58,58 +70,48 @@ const subscribe = (callback: () => void) => {
     return () => listeners.delete(callback);
 };
 
-const notify = (): void => listeners.forEach((listener) => listener());
-
-const mediaQuery = (): MediaQueryList | null => {
-    if (typeof window === 'undefined') {
-        return null;
-    }
-
-    return window.matchMedia('(prefers-color-scheme: dark)');
-};
-
-const handleSystemThemeChange = (): void => applyTheme(currentAppearance);
+/** Called on every Inertia visit so moving between site and office swaps the theme. */
+export function setThemeSurface(component: string): void {
+    document.documentElement.dataset.surface = isOfficePage(component)
+        ? 'office'
+        : 'site';
+    applyTheme();
+}
 
 export function initializeTheme(): void {
     if (typeof window === 'undefined') {
         return;
     }
 
-    if (!localStorage.getItem('appearance')) {
-        localStorage.setItem('appearance', 'system');
-        setCookie('appearance', 'system');
-    }
-
-    currentAppearance = getStoredAppearance();
-    applyTheme(currentAppearance);
-
-    // Set up system theme change listener
-    mediaQuery()?.addEventListener('change', handleSystemThemeChange);
+    currentAppearance = readStored();
+    applyTheme();
+    mediaQuery()?.addEventListener('change', applyTheme);
 }
 
 export function useAppearance(): UseAppearanceReturn {
-    const appearance: Appearance = useSyncExternalStore(
+    const appearance = useSyncExternalStore(
         subscribe,
         () => currentAppearance,
-        () => 'system',
+        (): Appearance => 'system',
     );
-
-    const resolvedAppearance: ResolvedAppearance = isDarkMode(appearance)
-        ? 'dark'
-        : 'light';
 
     const updateAppearance = (mode: Appearance): void => {
         currentAppearance = mode;
 
-        // Store in localStorage for client-side persistence...
-        localStorage.setItem('appearance', mode);
+        try {
+            localStorage.setItem('appearance', mode);
+        } catch {
+            // Storage can be refused; the cookie still carries the choice.
+        }
 
-        // Store in cookie for SSR...
-        setCookie('appearance', mode);
-
-        applyTheme(mode);
-        notify();
+        setCookie(mode);
+        applyTheme();
+        listeners.forEach((listener) => listener());
     };
 
-    return { appearance, resolvedAppearance, updateAppearance } as const;
+    return {
+        appearance,
+        resolvedAppearance: isDarkMode(appearance) ? 'dark' : 'light',
+        updateAppearance,
+    } as const;
 }

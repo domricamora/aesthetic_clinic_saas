@@ -11,6 +11,35 @@ export type EmployeeRow = {
     hire_date: string;
 };
 
+/** "1 hour", "30 minute", "1 h 30 min": the lunch break as a person says it. */
+export const breakLabel = (minutes: number): string =>
+    minutes % 60 === 0
+        ? `${minutes / 60} hour`
+        : minutes > 60
+          ? `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+          : `${minutes} minute`;
+
+/**
+ * Working minutes in a shift: start to end (past midnight for a night shift)
+ * less the unpaid lunch break, which only comes out after the first four
+ * hours. The same rule as TimeRecord::breakWithin on the server.
+ */
+export const shiftWorkMinutes = (
+    starts: string,
+    ends: string,
+    breakMinutes: number,
+): number => {
+    const toMinutes = (t: string) => {
+        const [h, m] = t.split(':').map(Number);
+
+        return h * 60 + m;
+    };
+    const raw = toMinutes(ends) - toMinutes(starts);
+    const span = raw <= 0 ? raw + 24 * 60 : raw;
+
+    return span - Math.min(breakMinutes, Math.max(0, span - 240));
+};
+
 export const personTone = (status: string): string =>
     ({
         active: 'border-plum/30 text-plum bg-lilac/60',

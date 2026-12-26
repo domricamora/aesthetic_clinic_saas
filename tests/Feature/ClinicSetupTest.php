@@ -4,6 +4,7 @@ use App\Actions\Setup\ClearClinicData;
 use App\Actions\Setup\LoadClinicData;
 use App\Models\Account;
 use App\Models\Appointment;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\InventoryMovement;
@@ -40,6 +41,18 @@ function administrator(): User
         'organization_id' => Organization::current()?->id,
     ]);
     $user->assignRole('Clinic Administrator');
+
+    return $user;
+}
+
+/** Clearing is the owner's call, behind a fresh password: signed in and confirmed. */
+function clearingOwner(): User
+{
+    $user = User::factory()->create([
+        'organization_id' => Organization::current()?->id,
+    ]);
+    $user->assignRole('Organization Owner');
+    test()->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
 
     return $user;
 }
@@ -90,7 +103,7 @@ it('loads the demo records a demonstration installation needs', function () {
     expect(Employee::count())->toBeGreaterThan(0)
         ->and(Product::count())->toBeGreaterThan(0)
         ->and(InventoryMovement::count())->toBeGreaterThan(0)
-        ->and(Branch::count())->toBe(3);
+        ->and(Branch::count())->toBe(count(DatabaseSeeder::BRANCHES));
 
     // Leads and appointments are the exception here, and only here:
     // DatabaseSeeder leaves them to the test suite, which builds its own.
@@ -105,12 +118,11 @@ it('runs the same seeder as a local install', function () {
 it('never changes the password of an account that already exists', function () {
     $this->actingAs(administrator());
 
-    // The account has to exist first: a brand new demo login is meant to get
-    // the demo password, and it is the ones people have since changed that
-    // must survive.
+    // The account has to exist first: it is the passwords people have since
+    // set that must survive.
     $this->post(route('admin.setup.store'));
 
-    $demo = User::where('email', 'owner@patrice.test')->firstOrFail();
+    $demo = User::where('email', 'owner@aestheticclinic.test')->firstOrFail();
     $demo->forceFill(['password' => Hash::make('something-else-entirely')])->save();
 
     $this->post(route('admin.setup.store'));
@@ -123,25 +135,28 @@ it('never changes the password of an account that already exists', function () {
         ->and(Hash::check('password', $demo->fresh()->password))->toBeFalse();
 });
 
-it('gives a new demo account the demo password', function () {
+it('gives a new seeded account a password nobody knows', function () {
     $this->actingAs(administrator());
 
     $this->post(route('admin.setup.store'));
 
-    expect(Hash::check('password', User::where('email', 'owner@patrice.test')->firstOrFail()->password))
-        ->toBeTrue();
+    // No shared demo password any more: it once reached every page of the live site.
+    $owner = User::where('email', 'owner@aestheticclinic.test')->firstOrFail();
+    expect($owner->password)->not->toBeEmpty()
+        ->and(Hash::check('password', $owner->password))->toBeFalse()
+        ->and(config('clinic'))->not->toHaveKey('demo_password');
 });
 
 it('never renames a branch the clinic has renamed', function () {
     $this->actingAs(administrator());
     $this->post(route('admin.setup.store'));
 
-    $branch = Branch::withoutGlobalScopes()->where('slug', 'makati')->firstOrFail();
-    $branch->update(['name' => 'Makati flagship']);
+    $branch = Branch::withoutGlobalScopes()->where('slug', 'cebu')->firstOrFail();
+    $branch->update(['name' => 'Cebu flagship']);
 
     $this->post(route('admin.setup.store'));
 
-    expect($branch->fresh()->name)->toBe('Makati flagship');
+    expect($branch->fresh()->name)->toBe('Cebu flagship');
 });
 
 it('can be pressed twice without duplicating anything', function () {
@@ -189,7 +204,7 @@ it('keeps the dashboard counts away from roles that cannot see content', functio
 });
 
 it('clears the seeded data', function () {
-    $this->actingAs(administrator());
+    clearingOwner();
     $this->post(route('admin.setup.store'));
 
     expect(Treatment::count())->toBeGreaterThan(0);
@@ -203,11 +218,12 @@ it('clears the seeded data', function () {
         ->and(Lead::count())->toBe(0)
         ->and(Appointment::count())->toBe(0)
         ->and(Product::count())->toBe(0)
-        ->and(Account::count())->toBe(0);
+        ->and(Account::count())->toBe(0)
+        ->and(AuditLog::where('action', 'setup.clear')->exists())->toBeTrue();
 });
 
 it('keeps the accounts and the clinic when clearing', function () {
-    $this->actingAs(administrator());
+    clearingOwner();
     $this->post(route('admin.setup.store'));
 
     $users = User::count();
@@ -226,7 +242,7 @@ it('keeps the accounts and the clinic when clearing', function () {
 });
 
 it('loads again after a clear', function () {
-    $this->actingAs(administrator());
+    clearingOwner();
 
     $this->post(route('admin.setup.store'));
     $this->post(route('admin.setup.clear'));
@@ -235,11 +251,18 @@ it('loads again after a clear', function () {
     expect(Treatment::count())->toBeGreaterThan(0)->and(Employee::count())->toBeGreaterThan(0);
 });
 
-it('leaves the reset behind the settings permission', function () {
+it('leaves the reset to the owner, behind a fresh password', function () {
     $user = User::factory()->create(['organization_id' => Organization::current()?->id]);
     $user->assignRole('Receptionist');
 
     $this->actingAs($user)->post(route('admin.setup.clear'))->assertForbidden();
+    // Settings are not enough: the books and payroll go with it.
+    $this->actingAs(administrator())->post(route('admin.setup.clear'))->assertForbidden();
+
+    $owner = User::factory()->create(['organization_id' => Organization::current()?->id]);
+    $owner->assignRole('Organization Owner');
+    $this->actingAs($owner)->post(route('admin.setup.clear'))->assertRedirect(route('password.confirm'));
+    expect(AuditLog::where('action', 'setup.clear')->exists())->toBeFalse();
 });
 
 it('never names a table that holds an account', function () {

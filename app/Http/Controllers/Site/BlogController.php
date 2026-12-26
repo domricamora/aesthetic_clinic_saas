@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The clinic journal (plan.md §2): general guidance, never a medical claim. */
+/** The clinic blog (plan.md §2): general guidance, never a medical claim. Scheduled posts wait for their date. */
 class BlogController extends Controller
 {
     /** @return array<string, mixed> */
@@ -25,16 +25,19 @@ class BlogController extends Controller
             'image' => $post->image,
             'author_name' => $post->author_name,
             'read_minutes' => $post->read_minutes,
+            'tags' => $post->tags ?? [],
             'published_at' => $post->published_at?->toIso8601String(),
         ];
     }
 
     public function index(Request $request): Response
     {
-        $filters = $request->validate(['category' => ['nullable', 'string', 'max:40']]);
+        $filters = $request->validate(['category' => ['nullable', 'string', 'max:40'], 'tag' => ['nullable', 'string', 'max:40'], 'q' => ['nullable', 'string', 'max:80']]);
 
-        $posts = Post::where('is_published', true)
+        $posts = Post::live()
             ->when($filters['category'] ?? null, fn (Builder $q, string $category) => $q->where('category', $category))
+            ->when($filters['tag'] ?? null, fn (Builder $q, string $tag) => $q->whereJsonContains('tags', $tag))
+            ->when($filters['q'] ?? null, fn (Builder $q, string $t) => $q->where(fn (Builder $q) => $q->where('title', 'like', "%{$t}%")->orWhere('excerpt', 'like', "%{$t}%")))
             ->latest('published_at')
             ->paginate(6)
             ->withQueryString()
@@ -43,16 +46,23 @@ class BlogController extends Controller
         return Inertia::render('blog/index', [
             'posts' => $posts,
             'filter' => $filters['category'] ?? null,
-            'categories' => Post::where('is_published', true)->selectRaw('category, count(*) as total')->groupBy('category')->orderBy('category')->pluck('total', 'category'),
+            'tag' => $filters['tag'] ?? null,
+            'query' => $filters['q'] ?? '',
+            'categories' => Post::live()->selectRaw('category, count(*) as total')->groupBy('category')->orderBy('category')->pluck('total', 'category'),
         ]);
     }
 
     public function show(string $slug): Response
     {
-        $post = Post::where('slug', $slug)->where('is_published', true)->firstOrFail();
+        $post = Post::live()->where('slug', $slug)->firstOrFail();
 
         return Inertia::render('blog/show', [
-            'post' => self::row($post) + ['paragraphs' => $post->paragraphs(), 'takeaways' => $post->takeaways ?? []],
+            'post' => self::row($post) + [
+                'html' => $post->html(),
+                'takeaways' => $post->takeaways ?? [],
+                'seo_title' => $post->seo_title,
+                'seo_description' => $post->seo_description,
+            ],
             'related' => $this->related($post),
         ]);
     }
@@ -60,7 +70,7 @@ class BlogController extends Controller
     /** @return Collection<int, array<string, mixed>> */
     private function related(Post $post): Collection
     {
-        $sameCategory = Post::where('is_published', true)
+        $sameCategory = Post::live()
             ->where('id', '!=', $post->id)
             ->where('category', $post->category)
             ->latest('published_at')
@@ -68,7 +78,7 @@ class BlogController extends Controller
             ->get();
 
         return ($sameCategory->count() < 3
-            ? $sameCategory->concat(Post::where('is_published', true)->where('id', '!=', $post->id)->whereNotIn('id', $sameCategory->pluck('id'))->latest('published_at')->limit(3 - $sameCategory->count())->get())
+            ? $sameCategory->concat(Post::live()->where('id', '!=', $post->id)->whereNotIn('id', $sameCategory->pluck('id'))->latest('published_at')->limit(3 - $sameCategory->count())->get())
             : $sameCategory)->map(self::row(...))->values();
     }
 }

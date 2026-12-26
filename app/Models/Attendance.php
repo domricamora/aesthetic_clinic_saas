@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One day in for one person (plan.md §28). Payroll turns the overtime minutes
  * into pay, so a forgotten clock out is an exception someone can see.
+ * `minutes` is time worked: in to out less `break_minutes`, the lunch break.
  */
 class Attendance extends Model
 {
@@ -20,6 +21,7 @@ class Attendance extends Model
     {
         return ['work_date' => 'date:Y-m-d',
             'minutes' => 'integer',
+            'break_minutes' => 'integer',
             'overtime_minutes' => 'integer',
         ];
     }

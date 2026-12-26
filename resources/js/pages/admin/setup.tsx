@@ -11,6 +11,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { useCan } from '@/lib/admin';
 import { dashboard } from '@/routes';
 import setup from '@/routes/admin/setup';
 
@@ -25,6 +26,7 @@ export default function ClinicSetup({ counts, seeder }: Props) {
     const form = useForm({});
     const clear = useForm({});
     const [confirming, setConfirming] = useState(false);
+    const can = useCan();
     const rows = counts.reduce((sum, row) => sum + row.count, 0);
 
     return (
@@ -87,39 +89,42 @@ export default function ClinicSetup({ counts, seeder }: Props) {
                     </Button>
                 </form>
 
-                <section className="max-w-2xl space-y-3 border border-destructive/40 bg-destructive/5 p-5">
-                    <h2 className="flex items-center gap-2 font-display text-xl text-destructive">
-                        <TriangleAlert className="size-5" aria-hidden />
-                        Start over
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                        Empties every list above so the next demonstration
-                        starts from nothing rather than showing the last
-                        clinic's appointments and takings. Your account, this
-                        clinic and its branches all stay, so you remain signed
-                        in.
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                        {rows} rows would be removed and cannot be recovered
-                        except by loading the demo data again.
-                    </p>
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={() => setConfirming(true)}
-                        disabled={clear.processing || rows === 0}
-                    >
-                        {clear.processing ? (
-                            <>
-                                <Spinner /> Clearing...
-                            </>
-                        ) : (
-                            <>
-                                <Trash2 aria-hidden /> Clear all clinic data
-                            </>
-                        )}
-                    </Button>
-                </section>
+                {/* Emptying the books and payroll is the owner's call, like a refund. */}
+                {can('approvals.decide') && (
+                    <section className="max-w-2xl space-y-3 border border-destructive/40 bg-destructive/5 p-5">
+                        <h2 className="flex items-center gap-2 font-display text-xl text-destructive">
+                            <TriangleAlert className="size-5" aria-hidden />
+                            Start over
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Empties every list above so the next demonstration
+                            starts from nothing rather than showing the last
+                            clinic's appointments and takings. Your account,
+                            this clinic and its branches all stay, so you remain
+                            signed in.
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                            {rows} rows would be removed and cannot be recovered
+                            except by loading the demo data again.
+                        </p>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={() => setConfirming(true)}
+                            disabled={clear.processing || rows === 0}
+                        >
+                            {clear.processing ? (
+                                <>
+                                    <Spinner /> Clearing...
+                                </>
+                            ) : (
+                                <>
+                                    <Trash2 aria-hidden /> Clear all clinic data
+                                </>
+                            )}
+                        </Button>
+                    </section>
+                )}
 
                 <section className="max-w-2xl space-y-3 text-sm text-muted-foreground">
                     <p className="flex items-start gap-2">
@@ -136,10 +141,10 @@ export default function ClinicSetup({ counts, seeder }: Props) {
                     </p>
                     <p>
                         It never changes the password of an account that already
-                        exists, and never renames a branch. New demo accounts
-                        are created with the password <code>password</code>, so
-                        change those before this site is reachable by anyone
-                        else.
+                        exists, and never renames a branch. A new demo account
+                        gets the demo password from the server settings, or an
+                        unguessable one when none is set, so change it before
+                        this site is reachable by anyone else.
                     </p>
                     <p>
                         The staff, appointments, sales and enquiries it adds are

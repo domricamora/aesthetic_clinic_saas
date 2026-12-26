@@ -12,6 +12,7 @@ import { formatDate } from '@/lib/admin';
 import type { Labels } from '@/lib/admin';
 import { personTone } from '@/lib/people';
 import { money } from '@/lib/pos';
+import { photoRequestHeaders, preparePhoto } from '@/lib/photo';
 import { cn } from '@/lib/utils';
 import hr from '@/routes/admin/hr';
 import payroll from '@/routes/admin/payroll';
@@ -21,6 +22,7 @@ type Props = {
         id: number;
         name: string;
         employee_no: string;
+        has_kiosk_pin: boolean;
         position: string;
         department: string;
         branch: string | null;
@@ -144,55 +146,53 @@ export default function HrEmployee(props: Props) {
     const [uploading, setUploading] = useState(false);
     const [photoError, setPhotoError] = useState('');
 
-    const send = (file: File) => {
-        const body = new FormData();
-        body.append('photo', file);
+    const send = async (file: File) => {
         setUploading(true);
         setPhotoError('');
-        fetch(hr.photo(employee.id).url, {
-            method: 'POST',
-            body,
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN':
-                    (
-                        document.querySelector(
-                            'meta[name=csrf-token]',
-                        ) as HTMLMetaElement
-                    )?.content ?? '',
-            },
-        })
-            .then(async (response) => {
-                const payload = await response.json();
-                if (!response.ok) {
-                    setPhotoError(
-                        payload.message ?? 'That photo did not upload.',
-                    );
-                } else {
-                    setPhoto(payload.url);
-                }
-            })
-            .catch(() => setPhotoError('That photo did not upload.'))
-            .finally(() => setUploading(false));
+        try {
+            const body = new FormData();
+            body.append('photo', await preparePhoto(file));
+            const response = await fetch(hr.photo(employee.id).url, {
+                method: 'POST',
+                body,
+                headers: photoRequestHeaders(),
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                setPhotoError(payload.message ?? 'That photo did not upload.');
+            } else {
+                setPhoto(payload.url);
+            }
+        } catch (error) {
+            setPhotoError(
+                error instanceof Error
+                    ? error.message
+                    : 'That photo did not upload.',
+            );
+        } finally {
+            setUploading(false);
+        }
     };
 
-    const clearPhoto = () => {
+    const clearPhoto = async () => {
         setUploading(true);
-        fetch(hr.photo.destroy(employee.id).url, {
-            method: 'DELETE',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN':
-                    (
-                        document.querySelector(
-                            'meta[name=csrf-token]',
-                        ) as HTMLMetaElement
-                    )?.content ?? '',
-            },
-        })
-            .then(() => setPhoto(null))
-            .catch(() => setPhotoError('That photo did not remove.'))
-            .finally(() => setUploading(false));
+        setPhotoError('');
+        try {
+            const response = await fetch(hr.photo.destroy(employee.id).url, {
+                method: 'DELETE',
+                headers: photoRequestHeaders(),
+            });
+            if (!response.ok) throw new Error('That photo did not remove.');
+            setPhoto(null);
+        } catch (error) {
+            setPhotoError(
+                error instanceof Error
+                    ? error.message
+                    : 'That photo did not remove.',
+            );
+        } finally {
+            setUploading(false);
+        }
     };
     const stat = (label: string, value: string) => (
         <div className="border border-border bg-background px-4 py-3">
@@ -622,7 +622,7 @@ export default function HrEmployee(props: Props) {
                                         onChange={(event) => {
                                             const file =
                                                 event.target.files?.[0];
-                                            if (file) send(file);
+                                            if (file) void send(file);
                                             event.target.value = '';
                                         }}
                                     />
@@ -747,6 +747,14 @@ export default function HrEmployee(props: Props) {
                         )}
                     />
                 </section>
+
+                {can('hr.create') && (
+                    <KioskPin
+                        id={employee.id}
+                        employeeNo={employee.employee_no}
+                        hasPin={employee.has_kiosk_pin}
+                    />
+                )}
 
                 <div className="grid gap-6 lg:grid-cols-2">
                     <section>
@@ -1089,6 +1097,72 @@ export default function HrEmployee(props: Props) {
                 </div>
             </div>
         </>
+    );
+}
+
+/** The PIN typed at the branch kiosk. HR can set a new one, never read the old one. */
+function KioskPin({
+    id,
+    employeeNo,
+    hasPin,
+}: {
+    id: number;
+    employeeNo: string;
+    hasPin: boolean;
+}) {
+    const form = useForm({ pin: '' });
+
+    return (
+        <section className="flex flex-wrap items-end justify-between gap-4 border border-border bg-background px-4 py-4">
+            <div>
+                <h2 className="font-display text-xl">Kiosk PIN</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                    {hasPin
+                        ? `Set. Clocks in at the branch tablet with ${employeeNo} and their PIN.`
+                        : 'Not set yet, so this person cannot use the branch kiosk.'}
+                </p>
+            </div>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.patch(hr.kioskPin(id).url, {
+                        preserveScroll: true,
+                        onSuccess: () => form.reset(),
+                    });
+                }}
+                className="flex flex-wrap items-start gap-2"
+            >
+                <div className="grid gap-1">
+                    <Input
+                        aria-label="New kiosk PIN"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={6}
+                        placeholder="4 to 6 digits"
+                        value={form.data.pin}
+                        onChange={(e) =>
+                            form.setData(
+                                'pin',
+                                e.target.value.replace(/\D/g, ''),
+                            )
+                        }
+                        className="h-10 w-40 tracking-[0.3em]"
+                    />
+                    {form.errors.pin && (
+                        <p className="text-sm text-destructive">
+                            {form.errors.pin}
+                        </p>
+                    )}
+                </div>
+                <Button
+                    type="submit"
+                    className="h-10"
+                    disabled={form.processing}
+                >
+                    {hasPin ? 'Reset PIN' : 'Set PIN'}
+                </Button>
+            </form>
+        </section>
     );
 }
 

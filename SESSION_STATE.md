@@ -1,5 +1,36 @@
 # SESSION_STATE.md — HAND-OFF, START HERE
 
+Updated 2026-12-27 (port of glutarepubliq + Aesthetic Clinic redesign, branch `port-glutarepubliq`).
+
+## Now (2026-12-27): generic "Aesthetic Clinic" demo, all glutarepubliq features
+
+- **What happened:** every feature of `C:\wamp64\www\glutarepubliq` was ported here (git remote `gluta`, files checked out wholesale onto branch `port-glutarepubliq`). The Patrice brand is gone: the site is now **Aesthetic Clinic**, a generic demo clinic platform by Recursive Frog (`config/clinic.php`, organization slug `aesthetic-clinic`, flag `clinic.demo` = env `CLINIC_DEMO`, default true).
+- **Not ported on purpose:** Gluta's data migrations (rebrand, branch moves, catalogue restarts), its licensed Conthrax font, client photos and flyers, real staff and customer names, passkeys (Gluta removed them), `clinic:clean-production`. Replaced by schema-only migrations `2026_10_21_200000`, `2026_10_24_310000`, `2026_10_24_400000`.
+- **Branches (demo):** Cebu (first, holds opening stock), Makati, BGC, Alabang (opens in 3 months; `Branch::scopeBookable` keeps it out of booking and demo history). Staff and doctors are fictional.
+- **Brand:** palette Eggshell #F9F6F1, Linen #EDE3D9, Sand #CDC0B0, Sage #727A6B, Hunter #35422E (+ hunter-deep, sage-ink, sand-deep, ink). Fonts Gloock (display, no italic: never use `<em>` or `italic` in headings) + Hanken Grotesk Variable. Mark `public/media/brand/mark.svg` / `mark-light.svg`. Legacy token names (plum, ocean, lilac, mist...) are mapped onto the new palette in `app.css`.
+- **Marketing site, "Spa Menu" direction** (impeccable brief `.impeccable/surfaces/resources-js-pages-home-tsx.md`): home = linen menu card on a hunter field + hero film; ordering a signature line ticks it and the booking line shows that treatment's next three live open times (from `book/slots`). Inner pages open with `components/site/page-head.tsx`. CSS vocabulary in `app.css` (`linen-stock`, `eggshell-stock`, `plate`, `menu-heading`, `menu-link`, `leader`) inside `@layer components`, so utilities can override them.
+- **Media:** 34 Unsplash photos in `public/media/photos/site/`, Mixkit films `public/media/video/hero|ritual.mp4`, credited in `photos/credits.json` and `video/CREDITS.md`. Share cards: `public/media/og/*.jpg` (123) from `scripts/og-images.cjs` + `scripts/og-list.php` (run the PHP with tinker to write `storage/app/og-pages.json`, then the node script with PLAYWRIGHT_CORE and CHROME set).
+- **Office:** dark mode is back for the office only (`hooks/use-appearance.tsx`; `app.blade.php` sets `data-surface` and the dark class on first paint; the site, sign-in and kiosk are always light). Theme switch in the header (`components/admin/theme-toggle.tsx`). Dark remaps the legacy colour names in `.dark` (app.css) instead of editing 48 screens. Sidebar sections fold (`NavSection` in `components/nav-main.tsx`, state in localStorage `office.nav`) with nested items (`NavItem.items`). Charts: validated categorical palette (dataviz validator, light and dark), entrance motion under 300 ms, donut hover. `components/admin/skeletons.tsx` + `empty-state.tsx`; the analytics panel shows its skeleton while a new period loads.
+- **Tests:** full suite was 433/440 before the last fixes; PeopleTest (date bug), SeoTest (share cards) and LegalPagesSeederTest (demo flag) fixed since. Run the full suite again before merging.
+- **Deploy: NOT done and must be asked first.** `scripts/deploy.ps1` is locked to patrice.deskpulse.click and checks `CLINIC_ORGANIZATION`, which is now `aesthetic-clinic`, so it will refuse. Ask the owner where this demo should live before touching the server.
+
+## Next steps
+
+1. Full test run; browser QA of every public page at 390 / 768 / 1440 (home done), then the office in light and dark.
+2. Sections below the page heads still use older layouts on treatments, packages, promotions, membership, about, contact, blog, book, portal: bring them into the Spa Menu vocabulary.
+3. Impeccable finish: `impeccable detect`, first-viewport capture into `.impeccable/review/`, finish-reviewer and documenter subagents (DESIGN.md + `.impeccable/design.json`).
+4. Update PRODUCT.md (generic demo brand), CHANGELOG, then merge `port-glutarepubliq` into `main` and push.
+5. Unused media to prune: `public/media/video/hero-40552|51172|52144.*` (old Patrice clips) and old root photos in `public/media/photos/*.jpg` if nothing references them.
+
+## Demo logins (local password `password`)
+
+admin@aestheticclinic.test (Super Admin), owner@aestheticclinic.test, reception@aestheticclinic.test. Local: http://localhost/aesthetic/public
+
+---
+
+# History (Patrice era, before 2026-12-27)
+
+
 Updated 2026-09-29 (session saved after the chat and dashboard-analytics work).
 
 ## Where things are

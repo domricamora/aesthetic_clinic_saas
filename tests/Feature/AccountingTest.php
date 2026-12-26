@@ -19,18 +19,18 @@ beforeEach(function () {
 
 function bookkeeper(): User
 {
-    return User::where('email', 'owner@patrice.test')->firstOrFail();
+    return User::where('email', 'owner@aestheticclinic.test')->firstOrFail();
 }
 
 function reception(): User
 {
-    return User::where('email', 'reception@patrice.test')->firstOrFail();
+    return User::where('email', 'reception@aestheticclinic.test')->firstOrFail();
 }
 
 function takings(): Sale
 {
     $till = reception();
-    $branch = Branch::where('slug', 'makati')->firstOrFail();
+    $branch = Branch::where('slug', 'cebu')->firstOrFail();
     $treatment = Treatment::where('slug', 'hydra-facial')->firstOrFail();
     $product = Product::where('slug', 'cleansing-balm-100ml')->firstOrFail();
 
@@ -50,6 +50,17 @@ function takings(): Sale
 function balanceOf(string $code): float
 {
     return round(Account::where('code', $code)->firstOrFail()->balance(), 2);
+}
+
+/** Gross movement across the whole journal, the yardstick a trial balance is checked against. */
+function journalDebits(): float
+{
+    return round((float) JournalLine::query()->withoutGlobalScopes()->sum('debit'), 2);
+}
+
+function journalCredits(): float
+{
+    return round((float) JournalLine::query()->withoutGlobalScopes()->sum('credit'), 2);
 }
 
 it('books a counter sale as a balanced entry', function () {
@@ -164,6 +175,44 @@ it('keeps the trial balance and the balance sheet true', function () {
     expect(round($assets - ($revenue - $expenses), 2))->toBe(0.0);
 });
 
+it('prints a trial balance whose columns add up', function () {
+    takings();
+
+    $this->actingAs(bookkeeper())
+        ->get('/admin/accounting/reports')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            // The journal balancing is not the same claim as the report
+            // balancing: an earlier version normalised every account to its
+            // normal side and then split the rows into columns by sign, which
+            // printed revenue as a debit and totalled the two columns from
+            // different numbers. This asserts what the reader actually sees.
+            ->where('trial_totals.debit', fn ($debit) => abs($debit - journalDebits()) < 0.01)
+            ->where('trial_totals.credit', fn ($credit) => abs($credit - journalCredits()) < 0.01)
+            ->where('trial_totals.debit', fn ($debit) => abs($debit - journalCredits()) < 0.01)
+        );
+});
+
+it('puts revenue in the credit column and stock in the debit column', function () {
+    takings();
+
+    $this->actingAs(bookkeeper())
+        ->get('/admin/accounting/reports')
+        ->assertOk()
+        ->assertInertia(function ($page) {
+            $line = fn (string $code) => collect($page->toArray()['props']['trial_balance'])
+                ->firstWhere('code', $code);
+
+            $revenue = $line('4000');
+            $inventory = $line('1300');
+
+            expect((float) $revenue['debit'])->toBe(0.0)
+                ->and($revenue['credit'])->toBeGreaterThan(0.0)
+                ->and($inventory['credit'])->toBeGreaterThan(0.0)
+                ->and($inventory['normal_balance'])->toBe('debit');
+        });
+});
+
 it('keeps the books behind the permission', function () {
     $this->actingAs(reception())->get('/admin/accounting')->assertForbidden();
     $this->actingAs(reception())->get('/admin/accounting/entries')->assertForbidden();
@@ -172,4 +221,29 @@ it('keeps the books behind the permission', function () {
     $this->actingAs(bookkeeper())->get('/admin/accounting')->assertOk();
     $this->actingAs(bookkeeper())->get('/admin/accounting/accounts')->assertOk();
     $this->actingAs(bookkeeper())->get('/admin/payroll')->assertOk();
+});
+
+it('reports a month, a quarter or a year against the period before it', function () {
+    takings();
+    $today = now()->toImmutable();
+
+    $this->actingAs(bookkeeper())->get('/admin/accounting/reports?preset=month&to='.$today->toDateString())
+        ->assertInertia(fn ($page) => $page
+            ->where('preset', 'month')
+            ->where('from', $today->startOfMonth()->toDateString())
+            ->where('to', $today->endOfMonth()->toDateString())
+            ->where('compare.from', $today->startOfMonth()->subMonthNoOverflow()->toDateString())
+            ->where('income_statement.total_revenue', fn ($v) => $v > 0)
+            ->where('income_statement.previous_revenue', 0));
+
+    $this->get('/admin/accounting/reports?preset=quarter&to='.$today->toDateString())
+        ->assertInertia(fn ($page) => $page->where('from', $today->startOfQuarter()->toDateString())->where('compare.label', 'previous quarter'));
+
+    // Last year, the takings are the comparison and the period itself is empty.
+    $this->get('/admin/accounting/reports?preset=year&to='.$today->addYear()->toDateString())
+        ->assertInertia(fn ($page) => $page->where('income_statement.total_revenue', 0)
+            ->where('income_statement.previous_revenue', fn ($v) => $v > 0));
+
+    expect($this->get(route('admin.accounting.reports.export', ['preset' => 'month']))->streamedContent())
+        ->toContain('Compared with previous month');
 });

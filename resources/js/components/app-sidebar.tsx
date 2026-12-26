@@ -2,11 +2,26 @@ import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import {
     BookIcon,
+    BookOpen,
+    CalendarCheck,
+    CalendarClock,
     CalendarDays,
+    ChartColumn,
+    ClipboardList,
+    Ticket,
+    ChartLine,
+    Contact,
+    Clock,
     Database,
     ExternalLink,
+    FileText,
+    KeyRound,
     LayoutGrid,
+    ListChecks,
+    ShieldCheck,
+    MapPin,
     MessageCircle,
+    Newspaper,
     ScrollText,
     Settings,
     ShoppingCart,
@@ -17,8 +32,9 @@ import {
     Warehouse,
 } from 'lucide-react';
 import { NavFooter } from '@/components/nav-footer';
-import { NavMain } from '@/components/nav-main';
+import { NavMain, NavSection } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import BranchSwitcher from '@/components/branch-switcher';
 import Wordmark from '@/components/site/wordmark';
 import {
     Sidebar,
@@ -29,26 +45,41 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useAppearance } from '@/hooks/use-appearance';
 import { usePoll } from '@/hooks/use-poll';
 import { useCan } from '@/lib/admin';
 import { dashboard, home } from '@/routes';
+import { manual } from '@/routes/admin';
+import accounts from '@/routes/admin/accounts';
+import approvals from '@/routes/admin/approvals';
 import appointments from '@/routes/admin/appointments';
 import accounting from '@/routes/admin/accounting';
 import audit from '@/routes/admin/audit';
+import branches from '@/routes/admin/branches';
 import catalog from '@/routes/admin/catalog';
 import chat from '@/routes/admin/chat';
+import clients from '@/routes/admin/clients';
 import hr from '@/routes/admin/hr';
 import inventory from '@/routes/admin/inventory';
+import paymentPlans from '@/routes/admin/payment-plans';
 import payroll from '@/routes/admin/payroll';
+import vouchers from '@/routes/admin/payroll/vouchers';
 import leads from '@/routes/admin/leads';
+import pages from '@/routes/admin/pages';
+import blog from '@/routes/admin/blog';
+import reports from '@/routes/admin/reports';
+import roles from '@/routes/admin/roles';
+import traffic from '@/routes/admin/traffic';
 import pos from '@/routes/admin/pos';
+import sessionTracker from '@/routes/admin/sessions';
 import settings from '@/routes/admin/settings/clinic';
 import setup from '@/routes/admin/setup';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
-    const { clinic, build } = usePage().props;
+    const { clinic, build, approvalsWaiting } = usePage().props;
     const can = useCan();
+    const { resolvedAppearance } = useAppearance();
     const [waiting, setWaiting] = useState(0);
 
     // The badge is the whole point of a chat menu item: somebody types a
@@ -61,103 +92,212 @@ export function AppSidebar() {
         20000,
     );
 
-    // Ordered the way the day actually runs rather than by module: take the
-    // bookings, work through them, sell what is on the shelf, then pay for it.
-    // Anything used once a week sits below anything used every hour.
-    const mainNavItems: NavItem[] = [
-        { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
-        ...(can('appointments.view')
-            ? [
-                  {
-                      title: 'Appointments',
-                      href: appointments.index(),
-                      icon: CalendarDays,
-                  },
-              ]
-            : []),
-        ...(can('leads.view')
-            ? [
-                  { title: 'Leads', href: leads.index(), icon: UsersRound },
-                  {
-                      title: 'Chat',
-                      href: chat.index(),
-                      icon: MessageCircle,
-                      badge: waiting || null,
-                  },
-              ]
-            : []),
-        ...(can('inventory.view')
-            ? [
-                  {
-                      // Opens on the treatments tab, because that is what a
-                      // clinic owner comes here to look at. It was not in the
-                      // menu at all before, and the whole catalogue was only
-                      // reachable by typing a url.
-                      title: 'Catalogue',
-                      href: catalog.index({ query: { tab: 'services' } }),
-                      icon: Sparkles,
-                  },
-              ]
-            : []),
-        ...(can('pos.view')
-            ? [
-                  {
-                      title: 'Point of sale',
-                      href: pos.index(),
-                      icon: ShoppingCart,
-                  },
-              ]
-            : []),
-        ...(can('inventory.view')
-            ? [
-                  {
-                      title: 'Inventory',
-                      href: inventory.index(),
-                      icon: Warehouse,
-                  },
-              ]
-            : []),
-        ...(can('hr.view')
-            ? [
-                  {
-                      title: 'Staff',
-                      href: hr.index(),
-                      icon: UsersIcon,
-                  },
-                  {
-                      title: 'Payroll',
-                      href: payroll.index(),
-                      icon: WalletIcon,
-                  },
-              ]
-            : []),
-        ...(can('accounting.view')
-            ? [
-                  {
-                      title: 'Accounting',
-                      href: accounting.index(),
-                      icon: BookIcon,
-                  },
-              ]
-            : []),
-        ...(can('settings.view')
-            ? [
-                  {
-                      title: 'Audit log',
-                      href: audit.index(),
-                      icon: ScrollText,
-                  },
-              ]
-            : []),
-        ...(can('settings.edit')
-            ? [
-                  {
-                      title: 'Clinic settings',
-                      href: settings.index(),
-                      icon: Settings,
-                  },
-              ]
-            : []),
+    // Grouped by how the day runs and what belongs together: today's work
+    // first, then clients and the till, the figures, the team, the website,
+    // and the settings a clinic touches once a month. A section with nothing
+    // the role may open is left out.
+    const when = (permission: string, items: NavItem[]) =>
+        can(permission) ? items : [];
+    const sections: { label: string; items: NavItem[] }[] = [
+        {
+            label: 'Today',
+            items: [
+                { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+                ...when('appointments.view', [
+                    {
+                        title: 'Appointments',
+                        href: appointments.index(),
+                        icon: CalendarDays,
+                    },
+                ]),
+                ...when('leads.view', [
+                    {
+                        title: 'Chat',
+                        href: chat.index(),
+                        icon: MessageCircle,
+                        badge: waiting || null,
+                    },
+                ]),
+            ],
+        },
+        {
+            label: 'Clients',
+            items: [
+                ...when('clients.view', [
+                    {
+                        title: 'Clients',
+                        href: clients.index(),
+                        icon: Contact,
+                        items: [
+                            {
+                                title: 'Session tracker',
+                                href: sessionTracker.index(),
+                                icon: ListChecks,
+                            },
+                            {
+                                title: 'Session log',
+                                href: sessionTracker.log(),
+                                icon: ClipboardList,
+                            },
+                        ],
+                    },
+                ]),
+                ...when('leads.view', [
+                    { title: 'Leads', href: leads.index(), icon: UsersRound },
+                ]),
+            ],
+        },
+        {
+            label: 'Sales',
+            items: [
+                ...when('pos.view', [
+                    {
+                        title: 'Point of sale',
+                        href: pos.index(),
+                        icon: ShoppingCart,
+                    },
+                ]),
+                ...when('payment_plans.view', [
+                    {
+                        title: 'Payment plans',
+                        href: paymentPlans.index(),
+                        icon: CalendarCheck,
+                    },
+                ]),
+                ...when('offerings.view', [
+                    {
+                        title: 'Offerings',
+                        href: catalog.index({ query: { tab: 'services' } }),
+                        icon: Sparkles,
+                    },
+                ]),
+                ...when('inventory.view', [
+                    {
+                        title: 'Inventory',
+                        href: inventory.index(),
+                        icon: Warehouse,
+                    },
+                ]),
+            ],
+        },
+        {
+            label: 'Reports',
+            items: [
+                ...when('reports.view', [
+                    {
+                        title: 'Sales report',
+                        href: reports.sales(),
+                        icon: ChartColumn,
+                    },
+                ]),
+                ...when('accounting.view', [
+                    {
+                        title: 'Accounting',
+                        href: accounting.index(),
+                        icon: BookIcon,
+                    },
+                ]),
+            ],
+        },
+        {
+            label: 'Team',
+            items: [
+                ...when('hr.view', [
+                    {
+                        title: 'Staff',
+                        href: hr.index(),
+                        icon: UsersIcon,
+                        items: [
+                            {
+                                title: 'Schedule',
+                                href: hr.schedule(),
+                                icon: CalendarClock,
+                            },
+                            {
+                                title: 'Time record',
+                                href: hr.attendance(),
+                                icon: Clock,
+                            },
+                        ],
+                    },
+                    ...when('payroll.view', [
+                        {
+                            title: 'Payroll',
+                            href: payroll.index(),
+                            icon: WalletIcon,
+                            items: [
+                                {
+                                    title: 'Commission vouchers',
+                                    href: vouchers.index(),
+                                    icon: Ticket,
+                                },
+                            ],
+                        },
+                    ]),
+                ]),
+                // Leave, pay runs and other sign-offs; open to everyone who could see it before.
+                {
+                    title: 'Approvals',
+                    href: approvals.index(),
+                    icon: ShieldCheck,
+                    badge: approvalsWaiting || null,
+                },
+            ],
+        },
+        {
+            label: 'Website',
+            items: [
+                ...when('blog.view', [
+                    { title: 'Blog', href: blog.index(), icon: Newspaper },
+                ]),
+                ...when('content.edit', [
+                    {
+                        title: 'Website pages',
+                        href: pages.index(),
+                        icon: FileText,
+                    },
+                ]),
+                ...when('content.view', [
+                    {
+                        title: 'Website traffic',
+                        href: traffic.index(),
+                        icon: ChartLine,
+                    },
+                ]),
+            ],
+        },
+        {
+            label: 'Administration',
+            items: [
+                ...when('roles.manage', [
+                    {
+                        title: 'Roles & permissions',
+                        href: roles.index(),
+                        icon: ShieldCheck,
+                    },
+                ]),
+                ...when('settings.edit', [
+                    {
+                        title: 'Staff accounts',
+                        href: accounts.index(),
+                        icon: KeyRound,
+                    },
+                    { title: 'Branches', href: branches.index(), icon: MapPin },
+                    {
+                        title: 'Clinic settings',
+                        href: settings.index(),
+                        icon: Settings,
+                    },
+                ]),
+                ...when('settings.view', [
+                    {
+                        title: 'Audit log',
+                        href: audit.index(),
+                        icon: ScrollText,
+                    },
+                ]),
+            ],
+        },
     ];
 
     // Demonstration tools, below the fold and out of a real clinic's way.
@@ -173,6 +313,7 @@ export function AppSidebar() {
 
     const footerNavItems: NavItem[] = [
         { title: 'View website', href: home(), icon: ExternalLink },
+        { title: 'Staff manual', href: manual(), icon: BookOpen },
     ];
 
     return (
@@ -186,22 +327,49 @@ export function AppSidebar() {
                                 prefetch
                                 aria-label={`${clinic.short_name} dashboard`}
                             >
+                                {/*
+                                    The short name, not the full one: the rail is
+                                    256px wide and already carries the "Clinic
+                                    desk" descriptor. The collapse rule hides
+                                    whichever span is last, so the name goes
+                                    with the descriptor and leaves the mark
+                                    alone when the rail is collapsed to icons.
+                                */}
                                 <Wordmark
+                                    variant={
+                                        resolvedAppearance === 'dark'
+                                            ? 'light'
+                                            : 'dark'
+                                    }
                                     name={clinic.short_name}
                                     descriptor="Clinic desk"
-                                    className="text-white [&_svg]:size-8 group-data-[collapsible=icon]:[&>span:last-child]:hidden"
+                                    markClassName="size-8"
+                                    nameClassName="text-[1.05rem]"
+                                    className="group-data-[collapsible=icon]:[&>span:last-child]:hidden"
                                 />
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                <div className="group-data-[collapsible=icon]:hidden">
+                    <BranchSwitcher />
+                </div>
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                {sections
+                    .filter((section) => section.items.length > 0)
+                    .map((section, i) => (
+                        <NavSection
+                            key={section.label}
+                            label={section.label}
+                            items={section.items}
+                            defaultOpen={i === 0}
+                        />
+                    ))}
                 {utilityNavItems.length > 0 && (
                     <div className="mt-6 border-t border-sidebar-border pt-4">
-                        <NavMain items={utilityNavItems} />
+                        <NavMain label="Tools" items={utilityNavItems} />
                     </div>
                 )}
             </SidebarContent>
@@ -209,7 +377,7 @@ export function AppSidebar() {
             <SidebarFooter>
                 <NavFooter items={footerNavItems} className="mt-auto" />
                 <p
-                    className="px-2 pb-1 text-center text-[10px] tracking-wider text-muted-foreground/60 uppercase group-data-[collapsible=icon]:hidden"
+                    className="px-2 pb-1 text-center text-[10px] tracking-wider text-muted-foreground/70 uppercase group-data-[collapsible=icon]:hidden"
                     title="Which compiled build this screen is running"
                 >
                     build {build.slice(0, 7)}

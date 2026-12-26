@@ -2,22 +2,34 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Approvals\DecideApproval;
+use App\Actions\Hr\ClockPunch;
+use App\Actions\Hr\TimeRecord;
 use App\Actions\Media\UploadPhoto;
 use App\Http\Controllers\Controller;
+use App\Models\Approval;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Employee;
+use App\Models\Holiday;
 use App\Models\LeaveRequest;
 use App\Models\Organization;
 use App\Models\PayrollAdjustment;
+use App\Models\User;
+use App\Models\WorkSchedule;
+use App\Support\BranchAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Who works here, when they were in, and their time off (plan.md §28). */
 class HrController extends Controller
@@ -32,10 +44,11 @@ class HrController extends Controller
             'kind' => ['nullable', Rule::in(['all', 'doctors', 'admin'])],
         ]);
 
+        $branchId = BranchAccess::resolve($request, $filters['branch'] ?? null);
         $employees = Employee::with('branch:id,name')
             ->when($filters['q'] ?? null, fn (Builder $q, $term) => $q->where('name', 'like', "%{$term}%"))
             ->when($filters['department'] ?? null, fn (Builder $q, $d) => $q->where('department', $d))
-            ->when($filters['branch'] ?? null, fn (Builder $q, $b) => $q->where('branch_id', $b))
+            ->when($branchId, fn (Builder $q, $b) => $q->where('branch_id', $b))
             ->when($filters['status'] ?? null, fn (Builder $q, $s) => $q->where('status', $s))
             ->when(($filters['kind'] ?? 'all') === 'doctors', fn (Builder $q) => $q->where('practitioner', true))
             ->when(($filters['kind'] ?? 'all') === 'admin', fn (Builder $q) => $q->where('practitioner', false))
@@ -63,7 +76,7 @@ class HrController extends Controller
             'departments' => Employee::orderBy('department')->distinct()->pluck('department')->values(),
             'query' => $filters['q'] ?? '',
             'department' => $filters['department'] ?? '',
-            'branch' => isset($filters['branch']) ? (int) $filters['branch'] : null,
+            'branch' => $branchId,
             'status' => $filters['status'] ?? null,
             'kind' => $filters['kind'] ?? 'all',
             'types' => Employee::TYPES,
@@ -206,8 +219,9 @@ class HrController extends Controller
     }
 
     /** One person: who they are, their hours, their leave and their payslips. */
-    public function show(Employee $employee): Response
+    public function show(Request $request, Employee $employee): Response
     {
+        BranchAccess::authorize($request, $employee->branch_id);
         $year = (int) now()->year;
 
         return Inertia::render('admin/hr/employee', [
@@ -215,6 +229,7 @@ class HrController extends Controller
                 'id' => $employee->id,
                 'name' => $employee->name,
                 'employee_no' => $employee->employee_no,
+                'has_kiosk_pin' => $employee->kiosk_pin !== null,
                 'position' => $employee->position,
                 'department' => $employee->department,
                 'branch' => $employee->branch?->name,
@@ -311,57 +326,105 @@ class HrController extends Controller
             'today' => $mine
                 ? Attendance::where('employee_id', $mine->id)->whereDate('work_date', $day)->first()?->only(['time_in', 'time_out', 'minutes', 'overtime_minutes'])
                 : null,
-            'rows' => Attendance::with('employee:id,name,position')
-                ->whereDate('work_date', $day)
-                ->join('employees', 'employees.id', '=', 'attendances.employee_id')
-                ->orderBy('employees.name')
-                ->get(['attendances.id', 'attendances.time_in', 'attendances.time_out', 'attendances.minutes', 'attendances.overtime_minutes', 'attendances.employee_id', 'employees.name', 'employees.position'])
-                ->map(fn (Attendance $a) => [
-                    'name' => $a->employee->name,
-                    'position' => $a->employee->position,
-                    'time_in' => $a->time_in,
-                    'time_out' => $a->time_out,
-                    'hours' => $a->hours(),
-                    'overtime_minutes' => $a->overtime_minutes,
-                    'complete' => $a->isComplete(),
-                ]),
+            'rows' => $this->dtr($day),
             'open_shifts' => Attendance::whereDate('work_date', $day)->whereNull('time_out')->count(),
+            'break_minutes' => TimeRecord::breakLength(),
         ]);
     }
 
+    /**
+     * The day's time record: everyone scheduled or clocked in, with how late
+     * they were against their shift, so an absence shows up as a row rather
+     * than as nobody noticing a name is missing.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function dtr(CarbonImmutable $day): array
+    {
+        $attendances = Attendance::whereDate('work_date', $day)->get()->keyBy('employee_id');
+        $schedules = WorkSchedule::whereDate('work_date', $day)->get()->keyBy('employee_id');
+        $past = $day->lt(today());
+        $grace = TimeRecord::grace();
+        $holiday = Holiday::whereDate('date', $day)->exists();
+
+        return Employee::active()
+            ->whereIn('id', $attendances->keys()->merge($schedules->keys())->unique())
+            ->orderBy('name')
+            ->get(['id', 'name', 'position'])
+            ->map(function (Employee $e) use ($attendances, $schedules, $past, $grace, $holiday) {
+                $a = $attendances->get($e->id);
+                $s = $schedules->get($e->id);
+                $shiftStart = $s && ! $s->is_rest_day ? $s->starts_at : null;
+                // The same rule payroll deducts on, so HR and the payslip never disagree.
+                $late = TimeRecord::lateMinutes($a?->time_in, $s, $grace);
+                $started = $shiftStart && ($past || now()->format('H:i:s') > $shiftStart);
+
+                return [
+                    'id' => $e->id,
+                    'name' => $e->name,
+                    'position' => $e->position,
+                    'shift' => $s ? ($s->is_rest_day ? 'Rest day' : substr($s->starts_at, 0, 5).' to '.substr($s->ends_at, 0, 5)) : null,
+                    'time_in' => $a?->time_in ? substr($a->time_in, 0, 5) : null,
+                    'time_out' => $a?->time_out ? substr($a->time_out, 0, 5) : null,
+                    'hours' => $a?->hours() ?? 0,
+                    'break_minutes' => $a->break_minutes ?? 0,
+                    'overtime_minutes' => $a->overtime_minutes ?? 0,
+                    'late_minutes' => $late,
+                    'status' => match (true) {
+                        $holiday && ! $a => 'holiday',
+                        $s?->is_rest_day && ! $a => 'rest',
+                        (bool) $a => $late > 0 ? 'late' : 'present',
+                        $started => 'absent',
+                        default => 'expected',
+                    },
+                    'source' => $a->source ?? null,
+                    'photo' => $a?->photo_in ? route('admin.hr.attendance.photo', $a) : null,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /** The PIN this person types at the branch kiosk. Stored hashed; HR can reset it, never read it. */
+    public function kioskPin(Request $request, Employee $employee): RedirectResponse
+    {
+        $data = $request->validate(['pin' => ['required', 'digits_between:4,6']]);
+        $employee->forceFill(['kiosk_pin' => Hash::make($data['pin'])])->save();
+
+        return back()->with('success', "Kiosk PIN set for {$employee->name}. They clock in with employee number {$employee->employee_no}.");
+    }
+
+    /** The clock-in photo from the kiosk, for HR only; it never sits in public storage. */
+    public function attendancePhoto(Attendance $attendance): StreamedResponse
+    {
+        abort_unless($attendance->photo_in && Storage::disk('local')->exists($attendance->photo_in), 404);
+
+        return Storage::disk('local')->response($attendance->photo_in);
+    }
+
     /** Clock in, or clock out of the day that is already open. */
-    public function clock(Request $request): RedirectResponse
+    public function clock(Request $request, ClockPunch $punch): RedirectResponse
     {
         $data = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
-        $day = $data['date'] ?? now()->toDateString();
         $employee = Employee::where('user_id', $request->user()->id)->firstOrFail();
-        $now = now()->format('H:i');
-
-        $attendance = Attendance::firstOrNew([
-            'employee_id' => $employee->id,
-            'work_date' => $day,
-        ]);
-
-        $attendance->fill([
-            'time_in' => $attendance->time_in ?? $now,
-            'time_out' => $attendance->time_in ? $now : null,
-        ]);
-
-        $attendance->minutes = $attendance->time_in && $attendance->time_out
-            ? (int) max(0, (strtotime($attendance->time_out) - strtotime($attendance->time_in)) / 60)
-            : 0;
-        $attendance->overtime_minutes = (int) max(0, $attendance->minutes - 480);
-        $attendance->save();
+        $attendance = $punch($employee, $data['date'] ?? now()->toDateString());
 
         return back()->with('success', $attendance->time_out && $attendance->time_in
             ? 'Clocked out at '.$attendance->time_out.'.'
             : 'Clocked in at '.$attendance->time_in.'.');
     }
 
+    /**
+     * Time off is the leave side of Approvals: the same queue, decided by the
+     * same rule (DecideApproval), so a request never reads one way here and
+     * another way there.
+     */
     public function leave(Request $request): Response
     {
+        $approver = $request->user()->can('approvals.decide');
+
         return Inertia::render('admin/hr/leave', [
-            'requests' => LeaveRequest::with(['employee:id,name,position', 'reviewer:id,name'])
+            'requests' => LeaveRequest::with(['employee:id,name,position,user_id', 'reviewer:id,name'])
                 ->orderByRaw("case when status = 'pending' then 0 else 1 end")
                 ->orderByDesc('from_date')
                 ->limit(60)
@@ -377,6 +440,9 @@ class HrController extends Controller
                     'reason' => $l->reason,
                     'status' => $l->status,
                     'reviewer' => $l->reviewer?->name,
+                    'review_note' => $l->review_note,
+                    // Your own time off goes to another approver (Approval::isOwnRequest).
+                    'can_decide' => $approver && (int) $l->employee->user_id !== (int) $request->user()->id,
                 ]),
             'employees' => Employee::active()->orderBy('name')->get(['id', 'name'])->map(fn ($e) => $e->only(['id', 'name'])),
             'types' => LeaveRequest::TYPES,
@@ -396,24 +462,60 @@ class HrController extends Controller
             'reason' => ['nullable', 'string', 'max:200'],
         ]);
 
-        LeaveRequest::create($data + ['status' => 'pending']);
+        $this->fileLeave($data, $request->user());
 
-        return back()->with('success', 'Leave request filed.');
+        return back()->with('success', $request->user()->can('approvals.decide')
+            ? 'Leave request filed. Approve or decline it below, or in Approvals.'
+            : 'Leave request filed and sent to the owner for approval.');
     }
 
-    public function reviewLeave(Request $request, LeaveRequest $leave): RedirectResponse
+    /** Any member of staff files their own leave; only the owner grants it. */
+    public function fileOwnLeave(Request $request): RedirectResponse
+    {
+        $employee = Employee::active()->where('user_id', $request->user()->id)->first();
+        abort_unless($employee, 403, 'You are not on the staff roll yet. Ask HR to add you.');
+
+        $data = $request->validate([
+            'type' => ['required', Rule::in(array_keys(LeaveRequest::TYPES))],
+            'from_date' => ['required', 'date', 'after_or_equal:today'],
+            'to_date' => ['required', 'date', 'after_or_equal:from_date'],
+            'days' => ['required', 'numeric', 'min:0.5', 'max:60'],
+            'reason' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $this->fileLeave($data + ['employee_id' => $employee->id], $request->user());
+
+        return back()->with('success', 'Leave request sent to the owner for approval.');
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function fileLeave(array $data, User $by): LeaveRequest
+    {
+        $leave = LeaveRequest::create($data + ['status' => 'pending']);
+        Approval::ask('leave', $leave->summary(), $by, $leave);
+
+        return $leave;
+    }
+
+    /**
+     * Owner only (route gate); the same decision, and the same rules, as the
+     * Approvals inbox: a decline says why, and nobody decides their own leave.
+     */
+    public function reviewLeave(Request $request, LeaveRequest $leave, DecideApproval $decide): RedirectResponse
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['approved', 'declined'])],
-            'review_note' => ['nullable', 'string', 'max:200'],
-        ]);
+            'review_note' => ['nullable', 'string', 'max:200', 'required_if:status,declined'],
+        ], ['review_note.required_if' => 'Say why, so the person who asked knows.']);
 
-        $leave->update([
-            'status' => $data['status'],
-            'review_note' => $data['review_note'] ?? null,
-            'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
-        ]);
+        if ($leave->status !== 'pending') {
+            throw ValidationException::withMessages(['approval' => 'This request has already been decided.']);
+        }
+
+        // Every pending leave has its approval (filed together); asking again only mends an old row.
+        $approval = Approval::pending()->where('type', 'leave')->where('subject_type', LeaveRequest::class)->where('subject_id', $leave->id)->first()
+            ?? Approval::ask('leave', $leave->summary(), $request->user(), $leave);
+        $decide($approval, $data['status'] === 'approved', $data['review_note'] ?? null, $request->user());
 
         return back()->with('success', 'Leave '.($data['status'] === 'approved' ? 'approved' : 'declined').'.');
     }

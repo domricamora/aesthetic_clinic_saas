@@ -15,7 +15,16 @@ import { formatDate, useCan } from '@/lib/admin';
 import type { Labels } from '@/lib/admin';
 import type { SaleDetail } from '@/lib/pos';
 import { money, statusTone } from '@/lib/pos';
+import clientRoutes from '@/routes/admin/clients';
 import pos from '@/routes/admin/pos';
+
+const KINDS: Record<string, string> = {
+    service: 'Service',
+    product: 'Product',
+    package: 'Package',
+    promotion: 'Promotion',
+    custom: 'Custom line',
+};
 
 type Props = {
     sale: SaleDetail;
@@ -43,6 +52,15 @@ const row = (
 export default function PosSaleShow({ sale, methods, statuses }: Props) {
     const can = useCan();
     const { clinic } = usePage().props;
+    const nextDue = sale.plan?.schedule.find((i) => i.state !== 'paid') ?? null;
+    const collect = useForm({
+        amount: (nextDue
+            ? Math.min(nextDue.amount - nextDue.paid, sale.balance)
+            : sale.balance
+        ).toFixed(2),
+        method: 'cash',
+        note: '',
+    });
     const refund = useForm({
         amount: sale.balance > 0 ? sale.balance.toFixed(2) : '',
         method: 'cash',
@@ -87,10 +105,16 @@ export default function PosSaleShow({ sale, methods, statuses }: Props) {
                     <article className="border border-border bg-background p-6 print:border-0">
                         <header className="border-b border-border pb-4 text-center">
                             <h2 className="font-display text-2xl">
-                                {clinic.name}
+                                {sale.receipt?.receipt_name || clinic.name}
                             </h2>
+                            {sale.receipt?.receipt_tin && (
+                                <p className="text-sm text-muted-foreground">
+                                    TIN {sale.receipt.receipt_tin}
+                                </p>
+                            )}
                             <p className="text-sm text-muted-foreground">
-                                {clinic.contact.address}
+                                {sale.receipt?.receipt_address ||
+                                    clinic.contact.address}
                             </p>
                             <p className="text-sm text-muted-foreground">
                                 {clinic.contact.phone} &middot;{' '}
@@ -161,9 +185,9 @@ export default function PosSaleShow({ sale, methods, statuses }: Props) {
                                         <td className="py-2">
                                             {item.description}
                                             <span className="block text-xs text-muted-foreground">
-                                                {item.kind === 'service'
-                                                    ? 'Service'
-                                                    : 'Product'}
+                                                {KINDS[item.kind] ?? item.kind}
+                                                {item.list_price !== null &&
+                                                    ` · published ${money(item.list_price)}`}
                                             </span>
                                         </td>
                                         <td className="py-2 text-right tabular-nums">
@@ -234,6 +258,72 @@ export default function PosSaleShow({ sale, methods, statuses }: Props) {
                             </ul>
                         </div>
 
+                        {sale.sessions.length > 0 && (
+                            <div className="mt-4 border-t border-border pt-4">
+                                <h3 className="text-sm text-muted-foreground">
+                                    Sessions on the client&rsquo;s profile
+                                </h3>
+                                <ul className="mt-2 flex flex-col gap-1 text-sm">
+                                    {sale.sessions.map((s, i) => (
+                                        <li
+                                            key={i}
+                                            className="flex justify-between gap-4"
+                                        >
+                                            <span>{s.name}</span>
+                                            <span className="tabular-nums">
+                                                {s.total - s.used} of {s.total}{' '}
+                                                left
+                                                {s.expires_on &&
+                                                    `, until ${formatDate(`${s.expires_on}T12:00:00+08:00`, { dateStyle: 'medium' })}`}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+
+                        {sale.plan && (
+                            <div className="mt-4 border-t border-border pt-4">
+                                <h3 className="text-sm text-muted-foreground">
+                                    {sale.plan.type} ({sale.plan.status}), down
+                                    payment {money(sale.plan.down_payment)}
+                                </h3>
+                                <ol className="mt-2 flex flex-col gap-1 text-sm">
+                                    {sale.plan.schedule.map((i) => (
+                                        <li
+                                            key={i.sequence}
+                                            className="flex justify-between gap-4"
+                                        >
+                                            <span>
+                                                {formatDate(
+                                                    `${i.due_on}T12:00:00+08:00`,
+                                                    { dateStyle: 'medium' },
+                                                )}
+                                                <span
+                                                    className={
+                                                        i.state === 'overdue'
+                                                            ? 'ml-2 text-destructive'
+                                                            : 'ml-2 text-muted-foreground'
+                                                    }
+                                                >
+                                                    {i.state === 'paid'
+                                                        ? 'paid'
+                                                        : i.state === 'overdue'
+                                                          ? 'overdue'
+                                                          : i.paid > 0
+                                                            ? `${money(i.paid)} paid`
+                                                            : 'due'}
+                                                </span>
+                                            </span>
+                                            <span className="tabular-nums">
+                                                {money(i.amount)}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ol>
+                            </div>
+                        )}
+
                         {sale.note && (
                             <p className="mt-4 border-t border-border pt-4 text-sm text-muted-foreground">
                                 {sale.note}
@@ -241,105 +331,194 @@ export default function PosSaleShow({ sale, methods, statuses }: Props) {
                         )}
 
                         <p className="mt-6 text-center text-xs text-muted-foreground">
-                            Thank you. Products and aftercare are dispensed at
-                            the counter. Ask the front desk about a membership
-                            if you visit often.
+                            {sale.receipt?.receipt_footer ||
+                                'Thank you. Products and aftercare are dispensed at the counter.'}
                         </p>
                     </article>
 
-                    {can('pos.refund') && (
-                        <aside className="flex h-fit flex-col gap-3 border border-border bg-background p-4 print:hidden">
-                            <h2 className="font-display text-lg">Refund</h2>
-                            <p className="text-sm text-muted-foreground">
-                                Returns stock and records the money against the
-                                sale. It can never be more than what was taken.
-                            </p>
-                            <form
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    refund.post(pos.sales.refund(sale.id).url);
-                                }}
-                                className="flex flex-col gap-3"
+                    <div className="flex flex-col gap-6 print:hidden">
+                        {sale.client_id && (
+                            <Link
+                                href={clientRoutes.show(sale.client_id).url}
+                                className="press inline-flex h-10 items-center justify-center border border-border px-4 text-sm hover:bg-mist"
                             >
-                                <div className="grid gap-1">
-                                    <Label htmlFor="refund-amount">
-                                        Amount
-                                    </Label>
-                                    <Input
-                                        id="refund-amount"
-                                        type="number"
-                                        min={0.01}
-                                        step="0.01"
-                                        value={refund.data.amount}
-                                        onChange={(event) =>
-                                            refund.setData(
-                                                'amount',
-                                                event.target.value,
-                                            )
-                                        }
-                                        disabled={sale.amount_paid <= 0}
-                                    />
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label>Method</Label>
-                                    <Select
-                                        value={refund.data.method}
-                                        onValueChange={(value) =>
-                                            refund.setData('method', value)
-                                        }
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
+                                Open the client&rsquo;s profile
+                            </Link>
+                        )}
+                        {can('pos.create') &&
+                            sale.balance > 0 &&
+                            !['void', 'refunded'].includes(sale.status) && (
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        collect.post(
+                                            pos.sales.collect(sale.id).url,
+                                            {
+                                                preserveScroll: true,
+                                            },
+                                        );
+                                    }}
+                                    className="flex flex-col gap-3 border border-border bg-background p-4"
+                                >
+                                    <h2 className="font-display text-lg">
+                                        Take a payment
+                                    </h2>
+                                    <p className="text-sm text-muted-foreground">
+                                        {money(sale.balance)} still owed
+                                        {sale.plan &&
+                                            ', counted against the next installment first'}
+                                        .
+                                    </p>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Input
+                                            type="number"
+                                            min={0.01}
+                                            max={sale.balance}
+                                            step="0.01"
+                                            required
+                                            value={collect.data.amount}
+                                            onChange={(e) =>
+                                                collect.setData(
+                                                    'amount',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            aria-label="Amount"
+                                        />
+                                        <select
+                                            value={collect.data.method}
+                                            onChange={(e) =>
+                                                collect.setData(
+                                                    'method',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            aria-label="Payment method"
+                                            className="h-9 border border-border bg-background px-2 text-sm"
+                                        >
                                             {Object.entries(methods).map(
-                                                ([key, label]) => (
-                                                    <SelectItem
-                                                        key={key}
-                                                        value={key}
-                                                    >
-                                                        {label}
-                                                    </SelectItem>
+                                                ([k, l]) => (
+                                                    <option key={k} value={k}>
+                                                        {l}
+                                                    </option>
                                                 ),
                                             )}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label htmlFor="refund-reason">
-                                        Reason
-                                    </Label>
-                                    <Input
-                                        id="refund-reason"
-                                        value={refund.data.reason}
-                                        onChange={(event) =>
-                                            refund.setData(
-                                                'reason',
-                                                event.target.value,
-                                            )
-                                        }
-                                        placeholder="Why is this being returned?"
-                                    />
-                                    {refund.errors.reason && (
+                                        </select>
+                                    </div>
+                                    {(collect.errors.amount ||
+                                        collect.errors.method) && (
                                         <p className="text-sm text-destructive">
-                                            {refund.errors.reason}
+                                            {collect.errors.amount ??
+                                                collect.errors.method}
                                         </p>
                                     )}
-                                </div>
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    disabled={
-                                        refund.processing ||
-                                        sale.amount_paid <= 0
-                                    }
+                                    <Button
+                                        type="submit"
+                                        disabled={collect.processing}
+                                        className="bg-plum text-white hover:bg-plum-deep"
+                                    >
+                                        {collect.processing && <Spinner />}
+                                        Record payment
+                                    </Button>
+                                </form>
+                            )}
+                        {can('pos.refund') && (
+                            <aside className="flex h-fit flex-col gap-3 border border-border bg-background p-4 print:hidden">
+                                <h2 className="font-display text-lg">Refund</h2>
+                                <p className="text-sm text-muted-foreground">
+                                    Returns stock and records the money against
+                                    the sale. It can never be more than what was
+                                    taken.
+                                </p>
+                                <form
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        refund.post(
+                                            pos.sales.refund(sale.id).url,
+                                        );
+                                    }}
+                                    className="flex flex-col gap-3"
                                 >
-                                    {refund.processing && <Spinner />}
-                                    Record refund
-                                </Button>
-                            </form>
-                        </aside>
-                    )}
+                                    <div className="grid gap-1">
+                                        <Label htmlFor="refund-amount">
+                                            Amount
+                                        </Label>
+                                        <Input
+                                            id="refund-amount"
+                                            type="number"
+                                            min={0.01}
+                                            step="0.01"
+                                            value={refund.data.amount}
+                                            onChange={(event) =>
+                                                refund.setData(
+                                                    'amount',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            disabled={sale.amount_paid <= 0}
+                                        />
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <Label>Method</Label>
+                                        <Select
+                                            value={refund.data.method}
+                                            onValueChange={(value) =>
+                                                refund.setData('method', value)
+                                            }
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {Object.entries(methods).map(
+                                                    ([key, label]) => (
+                                                        <SelectItem
+                                                            key={key}
+                                                            value={key}
+                                                        >
+                                                            {label}
+                                                        </SelectItem>
+                                                    ),
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <Label htmlFor="refund-reason">
+                                            Reason
+                                        </Label>
+                                        <Input
+                                            id="refund-reason"
+                                            value={refund.data.reason}
+                                            onChange={(event) =>
+                                                refund.setData(
+                                                    'reason',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder="Why is this being returned?"
+                                        />
+                                        {refund.errors.reason && (
+                                            <p className="text-sm text-destructive">
+                                                {refund.errors.reason}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <Button
+                                        type="submit"
+                                        variant="outline"
+                                        disabled={
+                                            refund.processing ||
+                                            sale.amount_paid <= 0
+                                        }
+                                    >
+                                        {refund.processing && <Spinner />}
+                                        Record refund
+                                    </Button>
+                                </form>
+                            </aside>
+                        )}
+                    </div>
                 </div>
             </div>
         </>

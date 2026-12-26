@@ -83,7 +83,11 @@ class UploadPhoto
      */
     public static function uploadLimitKilobytes(): int
     {
-        $configured = static::toKilobytes((string) ini_get('upload_max_filesize'));
+        $limits = array_filter([
+            static::toKilobytes((string) ini_get('upload_max_filesize')),
+            static::toKilobytes((string) ini_get('post_max_size')),
+        ], fn (int $limit) => $limit > 0);
+        $configured = $limits === [] ? 4096 : min($limits);
 
         return max(256, min(4096, $configured > 0 ? $configured : 4096));
     }
@@ -94,6 +98,10 @@ class UploadPhoto
 
         if (str_ends_with($value, 'M')) {
             return (int) ((float) $value * 1024);
+        }
+
+        if (str_ends_with($value, 'G')) {
+            return (int) ((float) $value * 1024 * 1024);
         }
 
         if (str_ends_with($value, 'K')) {

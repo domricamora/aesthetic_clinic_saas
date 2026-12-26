@@ -1,11 +1,11 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { Menu, X } from 'lucide-react';
+import { ArrowUpRight, Menu, Phone, X } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { ChatWidget } from '@/components/site/chat-widget';
 import { SOCIAL_LABELS, SocialIcon } from '@/components/site/social-icon';
 import Wordmark from '@/components/site/wordmark';
 import { cn } from '@/lib/utils';
-import { ChatWidget } from '@/components/site/chat-widget';
 import {
     about,
     beforeAfter,
@@ -19,136 +19,213 @@ import {
 } from '@/routes';
 import blog from '@/routes/blog';
 import leads from '@/routes/leads';
+import packages from '@/routes/packages';
+import portal from '@/routes/portal';
 import treatments from '@/routes/treatments';
 
 const nav = [
     { label: 'Treatments', href: treatments.index().url },
+    { label: 'Packages', href: packages.index().url },
+    { label: 'Offers', href: promotions().url },
+    { label: 'Results', href: beforeAfter().url },
     { label: 'About', href: about().url },
-    { label: 'Membership', href: membership().url },
-    { label: 'Promotions', href: promotions().url },
     { label: 'Journal', href: blog.index().url },
     { label: 'Contact', href: contact().url },
 ];
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
-    const { clinic, flash } = usePage<{ flash?: { success?: string | null } }>()
-        .props;
+    const { clinic, flash, hasMembership } = usePage<{
+        flash?: { success?: string | null };
+    }>().props;
     const [open, setOpen] = useState(false);
+    const [scrolled, setScrolled] = useState(false);
+    const tel = `tel:${clinic.contact.phone.replace(/[^0-9+]/g, '')}`;
+    const current = typeof window === 'undefined' ? '' : window.location.href;
 
     useEffect(() => {
         document.body.style.overflow = open ? 'hidden' : '';
+
+        return () => {
+            document.body.style.overflow = '';
+        };
     }, [open]);
 
+    useEffect(() => {
+        const onScroll = () => setScrolled(window.scrollY > 8);
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
+
     return (
-        <div className="site theme-light min-h-dvh bg-background text-foreground">
-            <LocalBusinessSchema />
+        <div className="site theme-light min-h-dvh bg-eggshell text-ink">
             <a
                 href="#main"
-                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-white focus:px-4 focus:py-2"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-eggshell focus:px-4 focus:py-2"
             >
                 Skip to content
             </a>
 
-            <header className="on-dark sticky top-0 z-40 border-b border-white/10 bg-plum text-white">
-                <div className="flex h-20 items-center justify-between gap-6 px-4 sm:px-8 lg:px-12">
+            <header
+                className={cn(
+                    'sticky top-0 z-40 border-b bg-eggshell/90 backdrop-blur-md transition-[border-color,background-color] duration-200 ease-out supports-[backdrop-filter]:bg-eggshell/80',
+                    scrolled || open ? 'border-sand/70' : 'border-transparent',
+                )}
+            >
+                <div className="gutter flex h-[4.5rem] items-center justify-between gap-6">
                     <Link
                         href={home().url}
-                        className="press"
+                        className="min-w-0"
                         aria-label={`${clinic.name} home`}
                     >
-                        <Wordmark name={clinic.short_name} />
+                        <Wordmark />
                     </Link>
 
                     <nav
                         aria-label="Main"
-                        className="hidden items-center gap-8 text-sm text-white/80 lg:flex"
+                        className="hidden items-center gap-8 xl:flex"
                     >
-                        {nav.map((item) => (
-                            <Link
-                                key={item.label}
-                                href={item.href}
-                                className="transition-colors duration-150 hover:text-white"
-                            >
-                                {item.label}
-                            </Link>
-                        ))}
+                        {nav.map((item) => {
+                            const active = current.startsWith(
+                                new URL(item.href, 'http://x').pathname,
+                            );
+
+                            return (
+                                <Link
+                                    key={item.label}
+                                    href={item.href}
+                                    className={cn(
+                                        'menu-link',
+                                        active && current !== '' && 'is-active',
+                                    )}
+                                >
+                                    {item.label}
+                                </Link>
+                            );
+                        })}
                     </nav>
 
                     <div className="flex items-center gap-3">
                         <Link
-                            href={login().url}
-                            className="hidden text-sm text-white/80 hover:text-white sm:inline"
+                            href={portal.home().url}
+                            className="menu-link hidden lg:inline-flex"
                         >
-                            Patient login
+                            My account
                         </Link>
                         <Link
                             href={book().url}
-                            className="press hidden bg-gold px-5 py-2.5 text-sm font-medium text-ink hover:bg-white sm:inline-flex"
+                            className="btn btn-solid hidden md:inline-flex"
                         >
                             Book a consultation
                         </Link>
                         <button
                             type="button"
                             onClick={() => setOpen(!open)}
-                            className="press -mr-2 p-2 lg:hidden"
+                            className="press -mr-2 grid size-11 place-items-center text-hunter xl:hidden"
                             aria-expanded={open}
                             aria-controls="mobile-nav"
                             aria-label={open ? 'Close menu' : 'Open menu'}
                         >
                             {open ? (
-                                <X className="size-6" />
+                                <X className="size-6" strokeWidth={1.5} />
                             ) : (
-                                <Menu className="size-6" />
+                                <Menu className="size-6" strokeWidth={1.5} />
                             )}
                         </button>
                     </div>
                 </div>
-
-                <nav
-                    id="mobile-nav"
-                    aria-label="Mobile"
-                    className={cn(
-                        'fixed inset-x-0 top-20 bottom-0 bg-plum px-4 pt-6 pb-24 sm:px-8 lg:hidden',
-                        open ? 'block' : 'hidden',
-                    )}
-                >
-                    <ul className="divide-y divide-white/10 border-y border-white/10">
-                        {[
-                            ...nav,
-                            { label: 'Patient login', href: login().url },
-                        ].map((item) => (
-                            <li key={item.label}>
-                                <Link
-                                    href={item.href}
-                                    onClick={() => setOpen(false)}
-                                    className="flex py-4 font-display text-2xl"
-                                >
-                                    {item.label}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                </nav>
             </header>
+
+            <nav
+                id="mobile-nav"
+                aria-label="Mobile"
+                className={cn(
+                    'on-dark fixed inset-x-0 top-[4.5rem] bottom-0 z-30 overflow-y-auto bg-hunter px-6 pt-6 pb-28 text-eggshell xl:hidden',
+                    open ? 'block' : 'hidden',
+                )}
+            >
+                <ul className="border-t border-eggshell/15">
+                    {[
+                        ...nav,
+                        ...(hasMembership
+                            ? [{ label: 'Membership', href: membership().url }]
+                            : []),
+                    ].map((item) => (
+                        <li
+                            key={item.label}
+                            className="border-b border-eggshell/15"
+                        >
+                            <Link
+                                href={item.href}
+                                onClick={() => setOpen(false)}
+                                className="flex items-center justify-between py-4 font-display text-[1.9rem] leading-tight text-eggshell"
+                            >
+                                {item.label}
+                                <ArrowUpRight
+                                    className="size-5 text-sand"
+                                    strokeWidth={1.5}
+                                />
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+                <div className="mt-8 grid gap-3">
+                    <Link
+                        href={book().url}
+                        onClick={() => setOpen(false)}
+                        className="btn btn-solid h-12"
+                    >
+                        Book a consultation
+                    </Link>
+                    <Link
+                        href={portal.home().url}
+                        onClick={() => setOpen(false)}
+                        className="btn btn-outline h-12"
+                    >
+                        My account
+                    </Link>
+                    <a href={tel} className="btn btn-outline h-12">
+                        <Phone className="size-4" strokeWidth={1.5} />
+                        Call {clinic.contact.phone}
+                    </a>
+                    <Link
+                        href={login().url}
+                        className="pt-2 text-center text-sm text-sand"
+                    >
+                        Staff sign in
+                    </Link>
+                </div>
+            </nav>
 
             <main id="main">{children}</main>
 
             <SiteFooter />
             <ChatWidget />
 
-            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-plum/10 bg-white/95 p-3 backdrop-blur sm:hidden">
-                <Link
-                    href={book().url}
-                    className="press flex h-12 items-center justify-center bg-plum text-sm font-medium text-white"
-                >
-                    Book now
-                </Link>
+            {/* Phones keep booking one tap away. */}
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-sand/70 bg-eggshell/95 p-3 backdrop-blur sm:hidden">
+                <div className="flex gap-2">
+                    <a
+                        href={tel}
+                        className="press grid size-12 shrink-0 place-items-center border border-sand text-hunter"
+                        aria-label="Call the clinic"
+                    >
+                        <Phone className="size-5" strokeWidth={1.5} />
+                    </a>
+                    <Link
+                        href={book().url}
+                        className="btn btn-solid h-12 flex-1"
+                    >
+                        Book a consultation
+                    </Link>
+                </div>
             </div>
 
             {flash?.success && (
                 <div
                     role="status"
-                    className="fixed right-4 bottom-20 z-50 max-w-sm bg-ink px-5 py-4 text-sm text-white shadow-lg sm:bottom-6"
+                    className="fixed right-4 bottom-20 z-50 max-w-sm bg-hunter px-5 py-4 text-sm text-eggshell shadow-[0_18px_40px_-18px_rgb(31_39_27/0.6)] sm:bottom-6"
                 >
                     {flash.success}
                 </div>
@@ -157,293 +234,199 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
     );
 }
 
-function LocalBusinessSchema() {
-    const { clinic } = usePage().props;
-    const schema = {
-        '@context': 'https://schema.org',
-        '@type': 'MedicalBusiness',
-        name: clinic.name,
-        description: `${clinic.tagline} Physician-led aesthetic and wellness clinic.`,
-        url: home().url,
-        telephone: clinic.contact.phone,
-        email: clinic.contact.email,
-        priceRange: '$$',
-        currenciesAccepted: 'PHP',
-        paymentAccepted: 'Cash, GCash, Maya, bank transfer, credit card',
-        address: {
-            '@type': 'PostalAddress',
-            streetAddress: clinic.contact.address,
-            addressCountry: 'PH',
-        },
-        openingHoursSpecification: [
-            {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: [
-                    'Monday',
-                    'Tuesday',
-                    'Wednesday',
-                    'Thursday',
-                    'Friday',
-                ],
-                opens: '10:00',
-                closes: '20:00',
-            },
-            {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday'],
-                opens: '10:00',
-                closes: '18:00',
-            },
+function SiteFooter() {
+    const { clinic, socials, hasMembership } = usePage().props;
+    const links = socials ?? {};
+
+    const columns: [string, [string, string][]][] = [
+        [
+            'The menu',
+            [
+                ['All treatments', treatments.index().url],
+                ['Packages', packages.index().url],
+                ['Offers', promotions().url],
+                ['Results', beforeAfter().url],
+                ...(hasMembership
+                    ? [['Membership', membership().url] as [string, string]]
+                    : []),
+            ],
         ],
-        medicalSpecialty: ['Dermatology', 'Cosmetic surgery'],
-        availableService: [
-            { '@type': 'MedicalProcedure', name: 'Facial treatments' },
-            { '@type': 'MedicalProcedure', name: 'Injectables' },
-            { '@type': 'MedicalProcedure', name: 'Body contouring' },
-            { '@type': 'MedicalProcedure', name: 'Hair and scalp care' },
+        [
+            'The clinic',
+            [
+                ['About', about().url],
+                ['Journal', blog.index().url],
+                ['Contact and branches', contact().url],
+                ['My account', portal.home().url],
+                ['Staff sign in', login().url],
+            ],
         ],
-    };
+    ];
 
     return (
-        <script
-            type="application/ld+json"
-            // Structured data for search engines; the payload is built from config.
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-        />
+        <footer className="on-dark bg-hunter pb-24 text-eggshell sm:pb-0">
+            <div className="gutter grid gap-12 py-16 lg:grid-cols-12 lg:py-24">
+                <div className="lg:col-span-4">
+                    <Wordmark
+                        variant="light"
+                        markClassName="size-14"
+                        nameClassName="text-[1.7rem]"
+                    />
+                    <dl className="mt-8 max-w-sm space-y-2 text-sm">
+                        <div className="flex items-baseline gap-2">
+                            <dt className="text-sand">Call</dt>
+                            <span className="leader leader-light" />
+                            <dd>
+                                <a
+                                    href={`tel:${clinic.contact.phone.replace(/[^0-9+]/g, '')}`}
+                                    className="numerals hover:text-sand"
+                                >
+                                    {clinic.contact.phone}
+                                </a>
+                            </dd>
+                        </div>
+                        <div className="flex items-baseline gap-2">
+                            <dt className="text-sand">Write</dt>
+                            <span className="leader leader-light" />
+                            <dd>
+                                <a
+                                    href={`mailto:${clinic.contact.email}`}
+                                    className="hover:text-sand"
+                                >
+                                    {clinic.contact.email}
+                                </a>
+                            </dd>
+                        </div>
+                    </dl>
+                    {Object.keys(links).length > 0 && (
+                        <div className="mt-8 flex gap-2">
+                            {Object.entries(links).map(([platform, href]) => (
+                                <a
+                                    key={platform}
+                                    href={href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={
+                                        SOCIAL_LABELS[platform] ?? platform
+                                    }
+                                    className="grid size-10 place-items-center border border-eggshell/20 transition-colors duration-150 ease-out hover:border-sand hover:bg-sand hover:text-hunter"
+                                >
+                                    <SocialIcon
+                                        platform={platform}
+                                        className="size-4"
+                                    />
+                                </a>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {columns.map(([title, items]) => (
+                    <div key={title} className="lg:col-span-2">
+                        <h3 className="menu-heading text-sand">{title}</h3>
+                        <ul className="mt-5 space-y-3 text-sm">
+                            {items.map(([label, href]) => (
+                                <li key={label}>
+                                    <Link
+                                        href={href}
+                                        className="text-eggshell/85 transition-colors duration-150 ease-out hover:text-eggshell"
+                                    >
+                                        {label}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ))}
+
+                <div className="lg:col-span-4">
+                    <h3 className="menu-heading text-sand">Letters</h3>
+                    <p className="mt-5 max-w-sm font-display text-2xl leading-snug">
+                        Offers and skin notes, about once a month.
+                    </p>
+                    <Newsletter />
+                </div>
+            </div>
+
+            <div className="border-t border-eggshell/10">
+                <div className="gutter flex flex-col gap-4 py-6 text-xs text-eggshell/70 sm:flex-row sm:items-center sm:justify-between">
+                    <p>
+                        © {new Date().getFullYear()} {clinic.name}. A
+                        demonstration clinic by{' '}
+                        <a
+                            href="https://recursive-frog.com"
+                            target="_blank"
+                            rel="noopener"
+                            className="underline-offset-4 hover:text-eggshell hover:underline"
+                        >
+                            Recursive Frog
+                        </a>
+                        .
+                    </p>
+                    <ul className="flex flex-wrap gap-5">
+                        {[
+                            ['Privacy policy', 'privacy-policy'],
+                            ['Terms', 'terms'],
+                            ['Data privacy notice', 'data-privacy-notice'],
+                        ].map(([label, slug]) => (
+                            <li key={slug}>
+                                <Link
+                                    href={legal(slug).url}
+                                    className="hover:text-eggshell"
+                                >
+                                    {label}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </div>
+        </footer>
     );
 }
 
-function SiteFooter() {
-    const { clinic, socials } = usePage().props;
+function Newsletter() {
     const form = useForm({
         form: 'newsletter',
         email: '',
-        privacy_consent: false,
+        privacy_consent: true,
     });
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
         form.post(leads.store().url, {
             preserveScroll: true,
-            onSuccess: () => form.reset('email'),
+            onSuccess: () => form.reset(),
         });
     };
 
     return (
-        <footer className="on-dark bg-plum-deep pb-24 text-white/75 sm:pb-0">
-            <div className="grid gap-12 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:px-12 lg:py-20">
-                <div className="lg:col-span-4">
-                    <Wordmark name={clinic.name} className="text-white" />
-                    <p className="mt-5 max-w-sm text-sm leading-relaxed">
-                        {clinic.tagline} Physician-led aesthetic and wellness
-                        care in Makati, BGC and Cebu.
-                    </p>
-                    <p className="mt-6 text-sm">
-                        <a
-                            href={`tel:${clinic.contact.phone.replace(/\s/g, '')}`}
-                            className="text-white hover:text-gold"
-                        >
-                            {clinic.contact.phone}
-                        </a>
-                        <br />
-                        <a
-                            href={`mailto:${clinic.contact.email}`}
-                            className="text-white hover:text-gold"
-                        >
-                            {clinic.contact.email}
-                        </a>
-                    </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-8 text-sm lg:col-span-4">
-                    <div>
-                        <h2 className="font-sans text-xs font-medium tracking-wide text-gold">
-                            Explore
-                        </h2>
-                        <ul className="mt-4 space-y-3">
-                            <li>
-                                <Link
-                                    href={treatments.index().url}
-                                    className="hover:text-white"
-                                >
-                                    Treatments
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href={about().url}
-                                    className="hover:text-white"
-                                >
-                                    About
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href={membership().url}
-                                    className="hover:text-white"
-                                >
-                                    Membership
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href={promotions().url}
-                                    className="hover:text-white"
-                                >
-                                    Promotions
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href={beforeAfter().url}
-                                    className="hover:text-white"
-                                >
-                                    Before and after
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href={blog.index().url}
-                                    className="hover:text-white"
-                                >
-                                    Journal
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href={contact().url}
-                                    className="hover:text-white"
-                                >
-                                    Contact
-                                </Link>
-                            </li>
-                        </ul>
-                    </div>
-                    <div>
-                        <h2 className="font-sans text-xs font-medium tracking-wide text-gold">
-                            Clinics
-                        </h2>
-                        <ul className="mt-4 space-y-3">
-                            <li>Makati</li>
-                            <li>BGC, Taguig</li>
-                            <li>Cebu Business Park</li>
-                            <li>
-                                <Link
-                                    href={`${home().url}#locations`}
-                                    className="hover:text-white"
-                                >
-                                    Hours and directions
-                                </Link>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-
-                <form onSubmit={submit} className="lg:col-span-4">
-                    <h2 className="font-display text-xl text-white">
-                        Skin notes, once a month
-                    </h2>
-                    <p className="mt-2 text-sm">
-                        Seasonal care tips and member offers. No spam,
-                        unsubscribe anytime.
-                    </p>
-                    <label htmlFor="newsletter-email" className="sr-only">
-                        Email address
-                    </label>
-                    <div className="mt-5 flex">
-                        <input
-                            id="newsletter-email"
-                            type="email"
-                            required
-                            autoComplete="email"
-                            value={form.data.email}
-                            onChange={(e) =>
-                                form.setData('email', e.target.value)
-                            }
-                            placeholder="you@email.com"
-                            className="h-12 min-w-0 flex-1 border border-white/20 bg-white/5 px-4 text-white placeholder:text-white/40 focus:border-gold focus:outline-none"
-                        />
-                        <button
-                            type="submit"
-                            disabled={form.processing}
-                            className="press h-12 bg-gold px-5 text-sm font-medium text-ink hover:bg-white disabled:opacity-50"
-                        >
-                            Subscribe
-                        </button>
-                    </div>
-                    <label className="mt-3 flex items-start gap-2 text-xs">
-                        <input
-                            type="checkbox"
-                            required
-                            checked={form.data.privacy_consent}
-                            onChange={(e) =>
-                                form.setData(
-                                    'privacy_consent',
-                                    e.target.checked,
-                                )
-                            }
-                            className="mt-0.5"
-                        />
-                        <span>
-                            I agree to the privacy notice and to receive email
-                            from {clinic.short_name}.
-                        </span>
-                    </label>
-                    {(form.errors.email || form.errors.privacy_consent) && (
-                        <p role="alert" className="mt-2 text-xs text-gold">
-                            {form.errors.email ?? form.errors.privacy_consent}
-                        </p>
-                    )}
-                </form>
+        <form onSubmit={submit} className="mt-6 max-w-md">
+            <div className="flex border-b border-eggshell/30 focus-within:border-sand">
+                <label htmlFor="newsletter-email" className="sr-only">
+                    Email
+                </label>
+                <input
+                    id="newsletter-email"
+                    type="email"
+                    required
+                    placeholder="Your email address"
+                    autoComplete="email"
+                    value={form.data.email}
+                    onChange={(e) => form.setData('email', e.target.value)}
+                    className="h-12 min-w-0 flex-1 bg-transparent text-sm text-eggshell placeholder:text-eggshell/60 focus:outline-none"
+                />
+                <button
+                    type="submit"
+                    disabled={form.processing}
+                    className="press h-12 shrink-0 px-1 text-sm font-medium text-sand transition-colors duration-150 ease-out hover:text-eggshell disabled:opacity-60"
+                >
+                    Subscribe
+                </button>
             </div>
-
-            <div className="flex flex-col gap-4 border-t border-white/10 px-4 py-6 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
-                <p>
-                    © {new Date().getFullYear()} {clinic.name}. A demonstration
-                    clinic; names and people are fictional.
-                </p>
-                <ul className="flex flex-wrap gap-4">
-                    {[
-                        ['Privacy policy', legal('privacy-policy').url],
-                        ['Terms', legal('terms').url],
-                        [
-                            'Data privacy notice',
-                            legal('data-privacy-notice').url,
-                        ],
-                        ['Sitemap', '/sitemap.xml'],
-                    ].map(([label, href]) => (
-                        <li key={label}>
-                            <Link href={href} className="hover:text-white">
-                                {label}
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-                {socials && Object.keys(socials).length > 0 && (
-                    <ul className="flex flex-wrap gap-3">
-                        {Object.entries(socials).map(([platform, href]) => (
-                            <li key={platform}>
-                                <a
-                                    href={href}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-sm hover:text-white"
-                                >
-                                    <SocialIcon
-                                        platform={platform}
-                                        className="size-4"
-                                    />
-                                    {SOCIAL_LABELS[platform] ?? platform}
-                                </a>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                <p>
-                    Photos from Unsplash contributors, used under the Unsplash
-                    License.
-                </p>
-            </div>
-        </footer>
+            {form.errors.email && (
+                <p className="mt-2 text-xs text-sand">{form.errors.email}</p>
+            )}
+        </form>
     );
 }

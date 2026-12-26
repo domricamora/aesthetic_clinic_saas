@@ -3,12 +3,28 @@ import { usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChatAvatar } from '@/components/chat-avatar';
 import { ChatEmoji } from '@/components/chat-emoji';
+import chatRoutes from '@/routes/chat';
 
 type Message = { from: string; body: string; at: string };
 
-const TOKEN_KEY = 'patrice.chat';
+const TOKEN_KEY = 'clinic.chat';
+
+// The key this was stored under before the rebrand, read once and then moved.
+// Renaming the key without this would hand every returning visitor a fresh
+// identity, splitting one conversation into two and leaving the front desk
+// looking at half a thread.
+const LEGACY_TOKEN_KEY = 'irish.chat';
 
 const token = (): string => {
+    const legacy = window.localStorage.getItem(LEGACY_TOKEN_KEY);
+
+    if (legacy) {
+        window.localStorage.setItem(TOKEN_KEY, legacy);
+        window.localStorage.removeItem(LEGACY_TOKEN_KEY);
+
+        return legacy;
+    }
+
     let existing = window.localStorage.getItem(TOKEN_KEY);
 
     if (!existing) {
@@ -42,7 +58,7 @@ export function ChatWidget() {
     const { csrf } = usePage<{ csrf: string }>().props;
 
     useEffect(() => {
-        fetch('/chat/status')
+        fetch(chatRoutes.status().url)
             .then((r) => (r.ok ? r.json() : null))
             .then((data) => {
                 if (!data?.enabled) return;
@@ -53,7 +69,9 @@ export function ChatWidget() {
     }, []);
 
     const pull = useCallback(async () => {
-        const response = await fetch(`/chat/${token()}`).catch(() => null);
+        const response = await fetch(chatRoutes.show(token()).url).catch(
+            () => null,
+        );
         if (!response?.ok) return;
         const data = await response.json();
         setMessages(data.messages ?? []);
@@ -91,7 +109,7 @@ export function ChatWidget() {
         setSending(true);
         setBody('');
 
-        const response = await fetch(`/chat/${token()}`, {
+        const response = await fetch(chatRoutes.store(token()).url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

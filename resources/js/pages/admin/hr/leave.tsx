@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Check, X } from 'lucide-react';
+import { ArrowLeft, Check, Inbox, X } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,6 +9,7 @@ import { formatDate, useCan } from '@/lib/admin';
 import type { Labels } from '@/lib/admin';
 import { personTone } from '@/lib/people';
 import { cn } from '@/lib/utils';
+import approvals from '@/routes/admin/approvals';
 import hr from '@/routes/admin/hr';
 
 type Row = {
@@ -21,6 +23,8 @@ type Row = {
     reason: string | null;
     status: string;
     reviewer: string | null;
+    review_note: string | null;
+    can_decide: boolean;
 };
 
 type Props = {
@@ -47,13 +51,6 @@ export default function HrLeave({
         days: '1',
         reason: '',
     });
-    const review = useForm({ status: '', review_note: '' });
-
-    const decide = (id: number, status: 'approved' | 'declined') => {
-        review.setData('status', status);
-        review.patch(hr.leave.review(id).url, { preserveScroll: true });
-    };
-
     const day = (date: string) =>
         formatDate(`${date}T12:00:00+08:00`, {
             day: 'numeric',
@@ -80,8 +77,16 @@ export default function HrLeave({
                             {pending > 0
                                 ? `${pending} waiting on a decision`
                                 : 'Nothing waiting'}
+                            . Leave also waits in Approvals; deciding it in
+                            either place decides it in both.
                         </p>
                     </div>
+                    <Link
+                        href={approvals.index().url}
+                        className="press inline-flex h-10 items-center gap-2 border border-border px-3 text-sm hover:bg-mist dark:hover:bg-white/5"
+                    >
+                        <Inbox className="h-4 w-4" /> Approvals
+                    </Link>
                 </header>
 
                 {can('hr.create') && (
@@ -105,7 +110,7 @@ export default function HrLeave({
                                         Number(e.target.value),
                                     )
                                 }
-                                className="h-10 border border-border bg-background px-2 text-sm"
+                                className="h-10 w-full min-w-0 border border-border bg-background px-2 text-sm"
                             >
                                 {employees.map((e) => (
                                     <option key={e.id} value={e.id}>
@@ -114,7 +119,7 @@ export default function HrLeave({
                                 ))}
                             </select>
                         </div>
-                        <div className="grid gap-1">
+                        <div className="grid gap-1 sm:col-span-2">
                             <Label htmlFor="type">Type</Label>
                             <select
                                 id="type"
@@ -122,7 +127,7 @@ export default function HrLeave({
                                 onChange={(e) =>
                                     request.setData('type', e.target.value)
                                 }
-                                className="h-10 border border-border bg-background px-2 text-sm"
+                                className="h-10 w-full min-w-0 border border-border bg-background px-2 text-sm"
                             >
                                 {Object.entries(types).map(([key, label]) => (
                                     <option key={key} value={key}>
@@ -251,45 +256,10 @@ export default function HrLeave({
                                         </span>
                                     </td>
                                     <td className="px-4 py-3">
-                                        {can('hr.create') &&
-                                        row.status === 'pending' ? (
-                                            <div className="flex gap-2">
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() =>
-                                                        decide(
-                                                            row.id,
-                                                            'approved',
-                                                        )
-                                                    }
-                                                >
-                                                    <Check className="h-3 w-3" />{' '}
-                                                    Approve
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() =>
-                                                        decide(
-                                                            row.id,
-                                                            'declined',
-                                                        )
-                                                    }
-                                                >
-                                                    <X className="h-3 w-3" />{' '}
-                                                    Decline
-                                                </Button>
-                                            </div>
-                                        ) : (
-                                            <span className="text-xs text-muted-foreground">
-                                                {row.reviewer
-                                                    ? `by ${row.reviewer}`
-                                                    : '—'}
-                                            </span>
-                                        )}
+                                        <Decide
+                                            row={row}
+                                            approver={can('approvals.decide')}
+                                        />
                                     </td>
                                 </tr>
                             ))}
@@ -298,5 +268,107 @@ export default function HrLeave({
                 </div>
             </div>
         </>
+    );
+}
+
+/**
+ * Approve or decline, with the same rules as Approvals: a decline says why,
+ * and your own time off waits for another approver.
+ */
+function Decide({ row, approver }: { row: Row; approver: boolean }) {
+    const [declining, setDeclining] = useState(false);
+    const form = useForm({ status: '', review_note: '' });
+    const errors = form.errors as Record<string, string | undefined>;
+    const error = errors.review_note ?? errors.approval ?? errors.status;
+
+    const send = (status: 'approved' | 'declined') => {
+        form.transform((data) => ({ ...data, status }));
+        form.patch(hr.leave.review(row.id).url, {
+            preserveScroll: true,
+            onSuccess: () => setDeclining(false),
+        });
+    };
+
+    if (row.status !== 'pending') {
+        return (
+            <span className="text-xs text-muted-foreground">
+                {row.reviewer ? `by ${row.reviewer}` : '—'}
+                {row.review_note && (
+                    <span className="block">{row.review_note}</span>
+                )}
+            </span>
+        );
+    }
+
+    if (!row.can_decide) {
+        return (
+            <span className="text-xs text-muted-foreground">
+                {approver
+                    ? 'Your own leave: another approver decides'
+                    : 'Waiting for the owner'}
+            </span>
+        );
+    }
+
+    return (
+        <div className="grid min-w-56 gap-2">
+            {declining ? (
+                <div className="flex flex-wrap gap-2">
+                    <Input
+                        autoFocus
+                        aria-label="Reason for declining"
+                        placeholder="Why not?"
+                        value={form.data.review_note}
+                        onChange={(e) =>
+                            form.setData('review_note', e.target.value)
+                        }
+                        className="h-9 min-w-40 flex-1"
+                    />
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={form.processing}
+                        onClick={() => send('declined')}
+                    >
+                        Decline
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setDeclining(false)}
+                    >
+                        Cancel
+                    </Button>
+                </div>
+            ) : (
+                <div className="flex gap-2">
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={form.processing}
+                        onClick={() => send('approved')}
+                    >
+                        {form.processing ? (
+                            <Spinner />
+                        ) : (
+                            <Check className="h-3 w-3" />
+                        )}{' '}
+                        Approve
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDeclining(true)}
+                    >
+                        <X className="h-3 w-3" /> Decline
+                    </Button>
+                </div>
+            )}
+            {error && <p className="text-xs text-destructive">{error}</p>}
+        </div>
     );
 }

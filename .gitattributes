@@ -9,3 +9,6 @@
 CHANGELOG.md export-ignore
 README.md export-ignore
 .github/workflows/browser-tests.yml export-ignore
+
+# Manual sources and sample-data scripts are not needed on the server
+/docs/manual export-ignore

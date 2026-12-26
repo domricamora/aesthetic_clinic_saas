@@ -3,17 +3,26 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Accounting\PostPayroll;
+use App\Actions\Payroll\ApprovePayrollRun;
 use App\Actions\Payroll\CalculatePayslip;
 use App\Http\Controllers\Controller;
+use App\Models\Approval;
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\Employee;
+use App\Models\Holiday;
+use App\Models\JournalEntry;
+use App\Models\Organization;
 use App\Models\PayrollAdjustment;
 use App\Models\PayrollRun;
 use App\Models\PayrollSetting;
 use App\Models\Payslip;
+use App\Models\StaffVoucher;
+use App\Support\BranchAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -72,9 +81,16 @@ class PayrollController extends Controller
                 'pagibig_rate' => $settings->pagibig_rate,
                 'pagibig_ceiling' => $settings->pagibig_ceiling,
                 'pagibig_max' => $settings->pagibig_max,
+                'overtime_multiplier' => $settings->overtime_multiplier,
+                'regular_holiday_multiplier' => $settings->regular_holiday_multiplier,
+                'special_holiday_multiplier' => $settings->special_holiday_multiplier,
+                'late_grace_minutes' => $settings->late_grace_minutes,
+                'break_minutes' => $settings->break_minutes,
                 'effective_from' => $settings->effective_from?->toDateString(),
                 'configured' => PayrollSetting::query()->exists(),
             ],
+            'holidays' => Holiday::whereYear('date', '>=', now()->year - 1)->orderBy('date')->get(['id', 'date', 'name', 'type']),
+            'holidayTypes' => Holiday::TYPES,
             'defaults' => [
                 'sss_rate' => (float) config('payroll.sss.employee_rate'),
                 'philhealth_rate' => (float) config('payroll.philhealth.employee_rate'),
@@ -96,17 +112,43 @@ class PayrollController extends Controller
             'pagibig_rate' => ['required', 'numeric', 'between:0,1'],
             'pagibig_ceiling' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'pagibig_max' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'overtime_multiplier' => ['sometimes', 'numeric', 'between:1,5'],
+            'regular_holiday_multiplier' => ['sometimes', 'numeric', 'between:1,5'],
+            'special_holiday_multiplier' => ['sometimes', 'numeric', 'between:1,5'],
+            'late_grace_minutes' => ['sometimes', 'integer', 'between:0,60'],
+            'break_minutes' => ['sometimes', 'integer', 'between:0,120'],
             'effective_from' => ['nullable', 'date'],
         ], [
             '*.rate.between' => 'A rate is a share of the salary, so between 0 and 1 (5% is 0.05).',
         ]);
 
         PayrollSetting::updateOrCreate(
-            ['organization_id' => $request->user()->organization_id],
+            ['organization_id' => Organization::current()?->id],
             $data,
         );
 
-        return back()->with('success', 'Contribution rates updated. Payslips already paid keep the figures they were paid.');
+        return back()->with('success', 'Rates updated. Payslips already paid keep the figures they were paid.');
+    }
+
+    /** A holiday on the payroll calendar: never an absence, paid at a premium when worked. */
+    public function storeHoliday(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'name' => ['required', 'string', 'max:120'],
+            'type' => ['required', Rule::in(array_keys(Holiday::TYPES))],
+        ]);
+
+        Holiday::updateOrCreate(['date' => $data['date']], $data);
+
+        return back()->with('success', "{$data['name']} is on the calendar.");
+    }
+
+    public function destroyHoliday(Holiday $holiday): RedirectResponse
+    {
+        $holiday->delete();
+
+        return back()->with('success', "{$holiday->name} removed from the calendar.");
     }
 
     /**
@@ -141,11 +183,13 @@ class PayrollController extends Controller
     public function store(Request $request, CalculatePayslip $calculate): RedirectResponse
     {
         $data = $request->validate([
-            'label' => ['required', 'string', 'max:60'],
+            // Names are unique per clinic (payroll_runs_organization_id_label_unique): a clash is a form error, not a 500.
+            'label' => ['required', 'string', 'max:60',
+                Rule::unique('payroll_runs', 'label')->where('organization_id', Organization::current()?->id)],
             'period_start' => ['required', 'date'],
             'period_end' => ['required', 'date', 'after_or_equal:period_start'],
             'paid_on' => ['required', 'date', 'after_or_equal:period_end'],
-        ]);
+        ], ['label.unique' => 'There is already a payroll run called ":input". Give this one its own name, for example with the dates it covers.']);
 
         $from = CarbonImmutable::parse($data['period_start']);
         $to = CarbonImmutable::parse($data['period_end']);
@@ -160,21 +204,29 @@ class PayrollController extends Controller
         ]);
 
         foreach (Employee::employedOn($from)->active()->get() as $employee) {
-            Payslip::create($calculate($employee, $from, $to) + [
+            $payslip = Payslip::create($calculate($employee, $from, $to) + [
                 'payroll_run_id' => $run->id,
                 'employee_id' => $employee->id,
             ]);
+            // The vouchers this payslip pays: they leave the open list.
+            StaffVoucher::where('employee_id', $employee->id)->where('status', 'open')->where('created_at', '<=', $to->endOfDay())
+                ->update(['status' => 'scheduled', 'payslip_id' => $payslip->id]);
         }
 
         $run->recalculate();
+        Approval::ask('payroll', "Approve {$run->label}: net pay ".number_format((float) $run->total_net, 2).' for '.$run->payslips()->count().' people', $request->user(), $run, (float) $run->total_net);
 
         return redirect()->to(route('admin.payroll.show', $run))
-            ->with('success', $run->payslips()->count().' payslips calculated.');
+            ->with('success', $run->payslips()->count().' payslips calculated and sent to the owner for approval.');
     }
 
-    public function show(PayrollRun $run): Response
+    public function show(Request $request, PayrollRun $run): Response
     {
-        $payslips = $run->payslips()->with('employee:id,name,position')->orderBy('employee_id')->get();
+        // A run is clinic-wide; the branch selector narrows it to that branch's people.
+        $branchId = BranchAccess::resolve($request);
+        $payslips = $run->payslips()->with('employee:id,name,position,branch_id')
+            ->when($branchId, fn ($q, $b) => $q->whereHas('employee', fn ($e) => $e->where('branch_id', $b)))
+            ->orderBy('employee_id')->get();
 
         return Inertia::render('admin/payroll/run', [
             'run' => [
@@ -191,6 +243,12 @@ class PayrollController extends Controller
                 'approved_at' => $run->approved_at?->toIso8601String(),
                 'posted_at' => $run->posted_at?->toIso8601String(),
             ],
+            'branch_name' => $branchId ? Branch::whereKey($branchId)->value('name') : null,
+            'branch_totals' => $branchId ? [
+                'gross' => round((float) $payslips->sum('gross'), 2),
+                'deductions' => round((float) $payslips->sum(fn (Payslip $p) => (float) $p->gross - (float) $p->net), 2),
+                'net' => round((float) $payslips->sum('net'), 2),
+            ] : null,
             'payslips' => $payslips->map(fn (Payslip $p) => [
                 'id' => $p->id,
                 'employee' => $p->employee->name,
@@ -220,29 +278,11 @@ class PayrollController extends Controller
     }
 
     /** Approval is the gate: only an approved run is posted to the books. */
-    public function approve(PayrollRun $run, PostPayroll $post): RedirectResponse
+    /** Owner only (route gate): the last moment somebody could still stop the money. */
+    public function approve(PayrollRun $run, ApprovePayrollRun $approve): RedirectResponse
     {
-        if ($run->status !== 'draft') {
-            throw ValidationException::withMessages(['status' => 'Only a draft run can be approved.']);
-        }
-
-        $post($run, request()->user());
-
-        $run->update(['status' => 'approved', 'approved_at' => now(), 'posted_at' => now()]);
-
-        // The gate before real money leaves the books, and the last moment
-        // somebody could still have stopped it.
-        AuditLog::record(
-            'payroll.approve',
-            $run->label.' approved and posted to the books.',
-            $run,
-            [
-                'gross' => $run->gross,
-                'deductions' => $run->total_deductions,
-                'net' => $run->net,
-                'payslips' => $run->payslips()->count(),
-            ],
-        );
+        $approve($run, request()->user());
+        ApprovePayrollRun::closeRequest($run, request()->user());
 
         return back()->with('success', $run->label.' approved and posted to the books.');
     }
@@ -255,6 +295,7 @@ class PayrollController extends Controller
 
         $post->paid($run, request()->user());
         $run->update(['status' => 'paid']);
+        StaffVoucher::whereIn('payslip_id', $run->payslips()->select('id'))->update(['status' => 'paid']);
 
         AuditLog::record(
             'payroll.pay',
@@ -264,6 +305,59 @@ class PayrollController extends Controller
         );
 
         return back()->with('success', $run->label.' marked as paid.');
+    }
+
+    /** Removes a run while preserving its approval, accounting and audit trails. */
+    public function destroy(Request $request, PayrollRun $run): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $run) {
+            $run = PayrollRun::query()->lockForUpdate()->findOrFail($run->id);
+            $payslipIds = $run->payslips()->pluck('id');
+            $entryIds = [(string) $run->id, $run->id.'-paid'];
+
+            $scheduledVouchers = StaffVoucher::whereIn('payslip_id', $payslipIds)
+                ->where('status', 'scheduled');
+            $scheduledCount = $scheduledVouchers->count();
+            $scheduledVouchers->update(['status' => 'open', 'payslip_id' => null]);
+
+            $postedEntries = JournalEntry::where('source_type', 'payroll')
+                ->whereIn('source_id', $entryIds)
+                ->where('status', 'posted');
+            $postedCount = $postedEntries->count();
+            $postedEntries->update([
+                'status' => 'void',
+                'voided_at' => now(),
+                'void_reason' => 'Payroll run deleted.',
+            ]);
+
+            Approval::pending()
+                ->where('type', 'payroll')
+                ->where('subject_type', PayrollRun::class)
+                ->where('subject_id', $run->id)
+                ->update([
+                    'status' => 'rejected',
+                    'decided_by' => $request->user()->id,
+                    'decided_at' => now(),
+                    'decision_note' => 'Payroll run deleted.',
+                    'outcome' => 'Payroll run deleted before approval.',
+                ]);
+
+            AuditLog::record(
+                'payroll.delete',
+                "Deleted the {$run->status} payroll run {$run->label}.",
+                $run,
+                [
+                    'status' => $run->status,
+                    'payslips' => $payslipIds->count(),
+                    'scheduled_vouchers_reopened' => $scheduledCount,
+                    'posted_entries_voided' => $postedCount,
+                ],
+            );
+
+            $run->delete();
+        });
+
+        return to_route('admin.payroll.index')->with('success', "{$run->label} deleted. Paid vouchers and the audit trail were kept.");
     }
 
     /** A payslip on its own, the way the person receives it. */
@@ -288,6 +382,12 @@ class PayrollController extends Controller
                 'allowance' => $payslip->allowance,
                 'commission' => $payslip->commission,
                 'overtime' => $payslip->overtime,
+                'overtime_minutes' => (int) $payslip->overtime_minutes,
+                'holiday_pay' => (float) $payslip->holiday_pay,
+                'late_minutes' => (int) $payslip->late_minutes,
+                'tardiness_deduction' => (float) $payslip->tardiness_deduction,
+                'absent_days' => (float) $payslip->absent_days,
+                'absence_deduction' => (float) $payslip->absence_deduction,
                 'gross' => $payslip->gross,
                 'sss' => $payslip->sss,
                 'philhealth' => $payslip->philhealth,

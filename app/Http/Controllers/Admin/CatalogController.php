@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Media\UploadPhoto;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Organization;
+use App\Models\Package;
 use App\Models\Product;
+use App\Models\Promotion;
+use App\Models\Specialist;
 use App\Models\Treatment;
 use App\Models\TreatmentCategory;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\BranchAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,25 +33,15 @@ class CatalogController extends Controller
     public function index(Request $request): Response
     {
         $filters = $request->validate([
-            'q' => ['nullable', 'string', 'max:60'],
-            'category' => ['nullable', 'string', 'max:60'],
-            'status' => ['nullable', Rule::in(['active', 'inactive', 'all'])],
-            'tab' => ['nullable', Rule::in(['products', 'services'])],
+            'tab' => ['nullable', Rule::in(['services', 'products', 'packages', 'promotions'])],
         ]);
 
-        $branchId = $request->integer('branch') ?: Branch::orderBy('id')->value('id');
-        $branch = Branch::findOrFail($branchId);
+        $branch = BranchAccess::single($request, $request->integer('branch') ?: null);
+        $item = fn ($i) => ['kind' => $i->kind, 'id' => (int) ($i->product_id ?? $i->treatment_id ?? $i->package_id), 'quantity' => (int) $i->quantity, 'label' => $i->label()];
 
-        $products = Product::with('stocks')
-            ->when($filters['q'] ?? null, fn (Builder $q, $term) => $q->where(fn (Builder $w) => $w
-                ->where('name', 'like', "%{$term}%")
-                ->orWhere('sku', 'like', "%{$term}%")))
-            ->when($filters['category'] ?? null, fn (Builder $q, $c) => $q->where('category', $c))
-            ->when(($filters['status'] ?? 'all') === 'active', fn (Builder $q) => $q->where('is_active', true))
-            ->when(($filters['status'] ?? 'all') === 'inactive', fn (Builder $q) => $q->where('is_active', false))
-            ->orderBy('category')
-            ->orderBy('name')
-            ->get()
+        // Everything is sent at once (a clinic menu is a few hundred rows at
+        // most), so search, sorting and grouping on the screen are instant.
+        $products = Product::with('stocks')->withCount('saleItems')->orderBy('name')->get()
             ->map(fn (Product $p) => [
                 'id' => $p->id,
                 'name' => $p->name,
@@ -55,20 +49,92 @@ class CatalogController extends Controller
                 'category' => $p->category,
                 'description' => $p->description,
                 'price' => $p->price,
+                'price_option' => $p->price_option,
+                'price_from' => $p->price_from,
+                'price_to' => $p->price_to,
+                'price_schedule' => $p->price_schedule,
                 'cost' => $p->cost,
                 'image' => $p->image,
                 'is_active' => $p->is_active,
                 'on_hand' => $p->onHandAt($branch),
                 'margin' => $p->price > 0 ? round(($p->price - $p->cost) / $p->price * 100, 1) : null,
+                'sold' => $p->sale_items_count,
+                'created_at' => $p->created_at?->toIso8601String(),
             ]);
 
+        $packages = Package::with(['items.treatment.products', 'items.product', 'category:id,name', 'specialists:id'])->withCount('saleItems')->orderBy('sort')->get()
+            ->map(fn (Package $p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'slug' => $p->slug,
+                'category_id' => $p->treatment_category_id,
+                'category' => $p->category?->name,
+                'summary' => $p->summary,
+                'description' => $p->description,
+                'details' => $p->details ?? [],
+                'badge' => $p->badge,
+                'image' => $p->image,
+                'price' => $p->price,
+                'compare_at_price' => $p->compare_at_price,
+                'value' => $p->value(),
+                'cost' => $p->cost(),
+                'valid_days' => $p->valid_days,
+                'payment_option' => $p->payment_option,
+                'max_installments' => $p->max_installments,
+                'min_down_percent' => $p->min_down_percent,
+                'deferred_days' => $p->deferred_days,
+                'is_active' => $p->is_active,
+                'is_public' => $p->is_public,
+                'items' => $p->items->map($item)->values(),
+                'staff_ids' => $p->specialists->pluck('id'),
+                'sold' => $p->sale_items_count,
+                'created_at' => $p->created_at?->toIso8601String(),
+            ]);
+
+        $promotions = Promotion::with(['category:id,name', 'items.package', 'items.treatment', 'items.product', 'specialists:id'])->withCount('saleItems')->orderBy('sort')->get()
+            ->map(function (Promotion $p) use ($item) {
+                $participants = $p->participants();
+
+                return [
+                    'id' => $p->id,
+                    'name' => $p->title,
+                    'category_id' => $p->treatment_category_id,
+                    'category' => $p->category?->name,
+                    'slug' => $p->slug,
+                    'summary' => $p->summary,
+                    'description' => $p->description,
+                    'details' => $p->details ?? [],
+                    'badge' => $p->badge,
+                    'image' => $p->image,
+                    'starts_on' => $p->starts_on?->toDateString(),
+                    'ends_on' => $p->ends_on?->toDateString(),
+                    'max_participants' => $p->max_participants,
+                    'participants' => $participants,
+                    'discount_type' => $p->discount_type,
+                    'discount_value' => $p->discount_value,
+                    'discount' => $p->discountLabel(),
+                    'regular' => $p->regularTotal(),
+                    'price' => $p->price(),
+                    'state' => $p->state($participants),
+                    'payment_option' => $p->payment_option,
+                    'max_installments' => $p->max_installments,
+                    'min_down_percent' => $p->min_down_percent,
+                    'deferred_days' => $p->deferred_days,
+                    'is_active' => $p->is_active,
+                    'is_public' => $p->is_public,
+                    'items' => $p->items->map($item)->values(),
+                    'staff_ids' => $p->specialists->pluck('id'),
+                    'sold' => $p->sale_items_count,
+                    'created_at' => $p->created_at?->toIso8601String(),
+                ];
+            });
+
         return Inertia::render('admin/catalog/index', [
-            'tab' => $filters['tab'] ?? 'products',
+            'tab' => $filters['tab'] ?? 'services',
             'products' => $products->values(),
-            'services' => Treatment::withCount(['saleItems', 'appointments'])
-                ->when($filters['q'] ?? null, fn (Builder $q, $term) => $q->where('name', 'like', "%{$term}%"))
-                ->when(($filters['status'] ?? 'all') === 'active', fn (Builder $q) => $q->where('is_active', true))
-                ->when(($filters['status'] ?? 'all') === 'inactive', fn (Builder $q) => $q->where('is_active', false))
+            'packages' => $packages->values(),
+            'promotions' => $promotions->values(),
+            'services' => Treatment::withCount(['saleItems', 'appointments'])->with(['products:id,name,cost', 'specialists:id', 'category:id,name'])
                 ->orderBy('sort')
                 ->orderBy('name')
                 ->get()
@@ -80,60 +146,109 @@ class CatalogController extends Controller
                     'price' => $t->price,
                     'promo_price' => $t->promo_price,
                     'duration_minutes' => (int) $t->duration_minutes,
+                    'sessions' => (int) $t->sessions,
                     'category_id' => $t->treatment_category_id,
                     'category' => $t->category?->name,
+                    'subcategory' => $t->subcategory,
+                    'recommended_sessions' => $t->recommended_sessions,
+                    'preparation' => $t->preparation,
+                    'aftercare' => $t->aftercare,
+                    'recipe' => $t->products->map(fn (Product $p) => ['product_id' => $p->id, 'quantity' => (int) $p->pivot->quantity])->values(),
+                    'recipe_cost' => $t->recipeCost(),
+                    'staff_ids' => $t->specialists->pluck('id'),
                     'is_active' => $t->is_active,
                     'sold' => $t->sale_items_count,
                     'booked' => $t->appointments_count,
                     // The cast makes this a full url, which is what the photo
                     // control needs to show what is on the site right now.
                     'image' => $t->image,
+                    'created_at' => $t->created_at?->toIso8601String(),
                 ]),
-            'service_categories' => TreatmentCategory::orderBy('name')->get(['id', 'name']),
+            'service_categories' => TreatmentCategory::orderBy('sort')->orderBy('name')->get(['id', 'name']),
+            // What a recipe, a package or a promotion can be built from.
+            'recipe_products' => Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'sku', 'cost', 'price']),
+            'staff' => Specialist::where('is_active', true)->orderBy('sort')->with('branches:id,name')->get(['id', 'name', 'title'])
+                ->map(fn (Specialist $s) => ['id' => $s->id, 'name' => $s->name, 'title' => $s->title, 'branches' => $s->branches->pluck('name')->join(', ')]),
             'categories' => Product::orderBy('category')->distinct()->pluck('category')->filter()->values(),
-            'query' => $filters['q'] ?? '',
-            'category' => $filters['category'] ?? '',
-            'status' => $filters['status'] ?? 'all',
+            'payment_options' => Package::PAYMENT_OPTIONS,
+            'discounts' => Promotion::DISCOUNTS,
             'branch' => ['id' => $branch->id, 'name' => $branch->name],
             'branches' => Branch::where('is_active', true)->orderBy('id')->get(['id', 'name']),
-            'active' => $products->where('is_active', true)->count(),
-            'out_of_stock' => $products->where('is_active', true)->where('on_hand', '<=', 0)->count(),
         ]);
     }
 
     /**
-     * A service that has been sold or booked cannot be deleted: a receipt and a
-     * booked client both have to keep naming it. Retiring it takes it off the
-     * register and the website and leaves the history readable, so that is the
-     * normal way to stop offering something. A real delete is only for a
-     * service that was never used.
+     * Deletes a service. Receipts keep its name, price and cost (they are
+     * snapshots), and its bookings keep its name; its recipe and staff list go
+     * with it. Retiring (switching it off the menu) is still there for a
+     * service that may come back.
      */
     public function destroyService(Request $request, Treatment $treatment): RedirectResponse
     {
-        $booked = $treatment->appointments()->count();
         $sold = $treatment->saleItems()->count();
+        $booked = $treatment->appointments()->count();
 
-        if ($booked > 0 || $sold > 0) {
-            return back()->with(
-                'error',
-                sprintf(
-                    '%s has %s and %s. Retire it instead so the history stays readable.',
-                    $treatment->name,
-                    $this->plural($sold, 'sale', 'sales'),
-                    $this->plural($booked, 'booking', 'bookings'),
-                ),
-            );
-        }
-
+        // Older bookings may predate the saved name.
+        $treatment->appointments()->whereNull('service_name')->update(['service_name' => $treatment->name]);
         $treatment->delete();
+        AuditLog::record('catalog.service.delete', "Deleted the service {$treatment->name} ({$sold} sold, {$booked} booked)");
 
-        return back()->with('success', $treatment->name.' deleted.');
+        return back()->with('success', $sold + $booked > 0
+            ? sprintf('%s deleted. Its %s and %s keep its name.', $treatment->name, $this->plural($sold, 'sale', 'sales'), $this->plural($booked, 'booking', 'bookings'))
+            : $treatment->name.' deleted.');
+    }
+
+    /**
+     * Deletes a product. Receipts keep its name, price and cost. Its stock lots,
+     * shelf counts and stock ledger go with it, and it comes off every recipe.
+     */
+    public function destroy(Request $request, Product $product): RedirectResponse
+    {
+        $onHand = (int) $product->stocks()->sum('on_hand');
+        $recipes = $product->belongsToMany(Treatment::class, 'treatment_products')->count();
+
+        $product->delete();
+        AuditLog::record('catalog.product.delete', "Deleted the product {$product->name} ({$onHand} on the shelves, on {$recipes} recipes)");
+
+        return back()->with('success', trim(sprintf(
+            '%s deleted.%s%s',
+            $product->name,
+            $onHand > 0 ? " {$onHand} units on the shelves were removed with it." : '',
+            $recipes > 0 ? ' It was taken off '.$this->plural($recipes, 'recipe', 'recipes').'.' : '',
+        )));
+    }
+
+    /**
+     * A service's recipe and staff: the products one session takes off the
+     * shelf when it is rung up, and the people who may perform it (nobody
+     * ticked means anyone at the branch). Receipts already sold keep their cost.
+     */
+    public function saveRecipe(Request $request, Treatment $treatment): RedirectResponse
+    {
+        $organization = $treatment->organization_id;
+        $data = $request->validate([
+            'products' => ['present', 'array', 'max:30'],
+            'products.*.product_id' => ['required', 'integer', 'distinct', Rule::exists('products', 'id')->where('organization_id', $organization)],
+            'products.*.quantity' => ['required', 'integer', 'min:1', 'max:1000'],
+            'staff' => ['present', 'array'],
+            'staff.*' => ['integer', 'distinct', Rule::exists('specialists', 'id')->where('organization_id', $organization)],
+        ], [
+            'products.*.product_id.distinct' => 'Each product goes on the recipe once; set its quantity instead.',
+            'products.*.quantity.min' => 'A recipe line needs at least 1 unit.',
+        ]);
+
+        $treatment->products()->sync(collect($data['products'])->mapWithKeys(fn (array $line) => [$line['product_id'] => ['quantity' => $line['quantity']]]));
+        $treatment->specialists()->sync($data['staff']);
+
+        return back()->with('success', $treatment->name.' recipe and staff saved.');
     }
 
     /** Adds a service to the menu. */
     public function storeService(Request $request): RedirectResponse
     {
         $data = $this->validateService($request);
+        $data['sessions'] = (int) ($data['sessions'] ?? 1);
+        $data = $this->withCategory($data);
 
         Treatment::create($data + [
             'slug' => $this->uniqueSlug($data['name']),
@@ -147,11 +262,31 @@ class CatalogController extends Controller
     public function updateService(Request $request, Treatment $treatment): RedirectResponse
     {
         $data = $this->validateService($request);
+        $data['sessions'] = (int) ($data['sessions'] ?? 1);
+        $data = $this->withCategory($data);
         $data['treatment_category_id'] ??= $treatment->treatment_category_id;
+        // The edit row has no sessions field, so a blank one keeps the menu's text ("Buy 5, get 1 free").
+        $data['recommended_sessions'] ??= $treatment->recommended_sessions;
 
         $treatment->update($data);
 
         return back()->with('success', $treatment->name.' updated.');
+    }
+
+    /**
+     * A category typed into the form wins over the picked one and is created on the spot.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withCategory(array $data): array
+    {
+        if (filled($data['new_category'] ?? null)) {
+            $data['treatment_category_id'] = TreatmentCategory::named($data['new_category']);
+        }
+        unset($data['new_category']);
+
+        return $data;
     }
 
     /**
@@ -164,10 +299,15 @@ class CatalogController extends Controller
             'summary' => ['required', 'string', 'max:200'],
             'description' => ['required', 'string', 'max:5000'],
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:600'],
+            // Sessions in one purchase: more than one puts a course on the client's profile.
+            'sessions' => ['nullable', 'integer', 'min:1', 'max:100'],
             'price' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'promo_price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
-            // A service without a category has nowhere to sit on the menu.
-            'treatment_category_id' => ['required', 'integer', Rule::exists('treatment_categories', 'id')],
+            // A service without a category has nowhere to sit on the menu; a typed new one counts.
+            'treatment_category_id' => ['required_without:new_category', 'nullable', 'integer', Rule::exists('treatment_categories', 'id')],
+            'new_category' => ['nullable', 'string', 'max:80'],
+            // The heading a service sits under within its category, e.g. "Botox Procedures".
+            'subcategory' => ['nullable', 'string', 'max:80'],
             'recommended_sessions' => ['nullable', 'integer', 'min:1', 'max:60'],
             'preparation' => ['nullable', 'string', 'max:1000'],
             'aftercare' => ['nullable', 'string', 'max:1000'],
@@ -215,6 +355,10 @@ class CatalogController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validateProduct($request);
+        // Blank category: the column's own default, not a database error.
+        $data = array_filter($data, fn ($v, $k) => $k !== 'category' || filled($v), ARRAY_FILTER_USE_BOTH);
+        // A fixed price always wins and is the sensible default for a new item.
+        $data['price_option'] = $data['price_option'] ?? 'fixed';
 
         $product = Product::create($data + [
             'slug' => $this->uniqueSlug($data['name']),
@@ -228,6 +372,9 @@ class CatalogController extends Controller
     public function update(Request $request, Product $product): RedirectResponse
     {
         $data = $this->validateProduct($request, $product);
+        $data['category'] = filled($data['category'] ?? null) ? $data['category'] : $product->category;
+        // A fixed price always wins and is the sensible default for a new item.
+        $data['price_option'] = $data['price_option'] ?? 'fixed';
 
         $product->update($data);
 
@@ -251,6 +398,13 @@ class CatalogController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'price' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'cost' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'price_option' => ['nullable', Rule::in(['fixed', 'range', 'scheduled'])],
+            'price_from' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'price_to' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'price_schedule' => ['nullable', 'array'],
+            'price_schedule.*.from' => ['nullable', 'date'],
+            'price_schedule.*.to' => ['nullable', 'date'],
+            'price_schedule.*.price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'is_active' => ['nullable', 'boolean'],
         ], [
             'price.required' => 'A price is what the counter will charge.',

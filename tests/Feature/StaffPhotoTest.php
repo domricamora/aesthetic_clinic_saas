@@ -13,18 +13,18 @@ beforeEach(function () {
 
 function supervisor(): User
 {
-    return User::where('email', 'owner@patrice.test')->firstOrFail();
+    return User::where('email', 'owner@aestheticclinic.test')->firstOrFail();
 }
 
 function clinicNurse(): Employee
 {
-    return Employee::where('name', 'Camille Rivera')->firstOrFail();
+    return Employee::where('name', 'Paolo Garcia')->firstOrFail();
 }
 
 function staffPayload(array $overrides = []): array
 {
     return array_merge([
-        'name' => 'Camille Rivera',
+        'name' => 'Paolo Garcia',
         'employee_no' => clinicNurse()->employee_no,
         'position' => 'Registered Nurse',
         'department' => 'Clinic',
@@ -106,6 +106,8 @@ it('removes a photo when it is no longer wanted', function () {
 });
 
 it('keeps staff off the website until someone says otherwise', function () {
+    // The clinicians are also bookable specialists; switched off here so only the staff flag is tested.
+    Specialist::query()->update(['is_active' => false]);
     $this->actingAs(User::factory()->create([
         'organization_id' => supervisor()->organization_id,
     ]));
@@ -119,7 +121,7 @@ it('keeps staff off the website until someone says otherwise', function () {
     $team = collect($this->get('/about')->viewData('page')['props']['specialists'])
         ->pluck('name');
 
-    expect($team->contains('Camille Rivera'))->toBeFalse();
+    expect($team->contains('Paolo Garcia'))->toBeFalse();
 })->skip(false);
 
 it('publishes a member of staff to the about page when asked', function () {
@@ -134,7 +136,7 @@ it('publishes a member of staff to the about page when asked', function () {
 
     $team = collect($this->get('/about')->viewData('page')['props']['specialists']);
 
-    $her = $team->firstWhere('name', 'Camille Rivera');
+    $her = $team->firstWhere('name', 'Paolo Garcia');
 
     expect($her)->not->toBeNull()
         ->and($her['title'])->toBe('Registered Nurse')
@@ -143,7 +145,7 @@ it('publishes a member of staff to the about page when asked', function () {
 });
 
 it('shows a receptionist on the about page but not on a treatment page', function () {
-    $reception = Employee::where('position', 'like', '%Front Desk%')->firstOrFail();
+    $reception = Employee::where('position', 'Receptionist')->firstOrFail();
 
     $this->actingAs(supervisor())->patch("/admin/hr/employees/{$reception->id}", staffPayload([
         'name' => $reception->name,
@@ -168,7 +170,7 @@ it('shows a receptionist on the about page but not on a treatment page', functio
 });
 
 it('never lists the same person twice when a doctor is both specialist and staff', function () {
-    $doctor = Employee::where('name', 'Dr. Adrian Santos')->firstOrFail();
+    $doctor = Employee::where('name', 'Bea Salvador')->firstOrFail();
     expect(Specialist::where('name', $doctor->name)->exists())->toBeTrue();
 
     $this->actingAs(supervisor())->patch("/admin/hr/employees/{$doctor->id}", staffPayload([
@@ -185,10 +187,12 @@ it('never lists the same person twice when a doctor is both specialist and staff
     $names = collect($this->get('/about')->viewData('page')['props']['specialists'])
         ->pluck('name');
 
-    expect($names->filter(fn ($n) => $n === 'Dr. Adrian Santos'))->toHaveCount(1);
+    expect($names->filter(fn ($n) => $n === 'Bea Salvador'))->toHaveCount(1);
 });
 
 it('takes a stood-down person off the website', function () {
+    // The clinicians are also bookable specialists; switched off here so only the staff flag is tested.
+    Specialist::query()->update(['is_active' => false]);
     $employee = clinicNurse();
 
     $this->actingAs(supervisor())
@@ -204,5 +208,5 @@ it('takes a stood-down person off the website', function () {
     $names = collect($this->get('/about')->viewData('page')['props']['specialists'])
         ->pluck('name');
 
-    expect($names->contains('Camille Rivera'))->toBeFalse();
+    expect($names->contains('Paolo Garcia'))->toBeFalse();
 });

@@ -42,8 +42,15 @@ class ClinicSetting extends Model
         $links = [];
 
         foreach (self::SOCIALS as $platform => $base) {
-            $handle = self::get('social.'.$platform)
-                ?? self::normaliseHandle(config('clinic.social.'.$platform));
+            $row = static::query()->where('key', 'social.'.$platform)->first();
+
+            // A saved row wins over the shipped config handle, even when the
+            // office cleared the box: what is stored there is the answer.
+            // Only when the office has never touched the platform does the
+            // config fallback apply.
+            $handle = $row
+                ? self::normaliseHandle($row->value)
+                : self::normaliseHandle(config('clinic.social.'.$platform));
 
             if ($handle !== null) {
                 $links[$platform] = $base.$handle;
@@ -69,18 +76,14 @@ class ClinicSetting extends Model
         return $value === null ? $default : filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
-    /** Writes a setting, or removes it when the value is blank. */
+    /** Writes a setting. An emptied box is stored as an empty row rather than
+     * deleted, so a cleared social handle stays cleared instead of falling
+     * back to the shipped config default. */
     public static function put(string $key, ?string $value): void
     {
-        if ($value === null || trim($value) === '') {
-            static::query()->where('key', $key)->delete();
-
-            return;
-        }
-
         static::query()->updateOrCreate(
             ['key' => $key],
-            ['value' => trim($value)],
+            ['value' => $value === null ? '' : trim($value)],
         );
     }
 
@@ -101,9 +104,14 @@ class ClinicSetting extends Model
         }
 
         if (preg_match('#^https?://#i', $value)) {
+            parse_str((string) parse_url($value, PHP_URL_QUERY), $query);
             $path = trim((string) parse_url($value, PHP_URL_PATH), '/');
             $segments = explode('/', $path);
             $value = end($segments) ?: '';
+            // A Facebook page without a username lives at profile.php?id=...; the id is the address.
+            if ($value === 'profile.php' && ! empty($query['id'])) {
+                $value = 'profile.php?id='.$query['id'];
+            }
         }
 
         $value = ltrim(trim($value), '/@');

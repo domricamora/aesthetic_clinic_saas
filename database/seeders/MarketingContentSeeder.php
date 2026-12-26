@@ -8,12 +8,13 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\Promotion;
 use App\Models\Treatment;
+use App\Support\OfferingsConversion;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Marketing content for the pages beyond the home screen: membership tiers,
- * promotions, journal articles and the legal pages. Copy is fictional demo
- * content and avoids result guarantees and superiority claims (plan.md §83).
+ * promotions, journal articles and the legal pages. Copy avoids result guarantees and superiority claims (plan.md §83).
  */
 class MarketingContentSeeder extends Seeder
 {
@@ -21,7 +22,7 @@ class MarketingContentSeeder extends Seeder
     public const TIERS = [
         'glow' => [
             'Glow',
-            'A monthly facial habit for steady, visible care.',
+            'A monthly facial habit for steady, regular care.',
             2990,
             [
                 'One Hydra Facial every month',
@@ -29,7 +30,7 @@ class MarketingContentSeeder extends Seeder
                 'Birthday treatment upgrade',
                 'Priority booking windows',
             ],
-            'Best for keeping up results after a treatment plan.',
+            'A good fit for maintenance after a treatment plan.',
             false,
         ],
         'premium' => [
@@ -62,64 +63,212 @@ class MarketingContentSeeder extends Seeder
         ],
     ];
 
-    /** slug => [title, summary, description, details, badge, ends_on, treatment, image] */
+    /**
+     * slug => [title, summary, description, details, badge, ends_on, treatment, image]
+     *
+     * The demo clinic's packages and promotions. No end dates are set; the
+     * office adds them in Promotions & packages.
+     */
     public const PROMOTIONS = [
-        'first-visit-consultation' => [
-            'First visit consultation credited',
-            'New here? The doctor consultation fee is credited to your first treatment.',
-            'Every treatment at Patrice starts with a short assessment, so you know what is being recommended and why before you commit. On a first visit we credit the consultation fee against your first treatment booked within 30 days.',
-            [
-                'Consultation fee of 1,500 pesos credited to your first treatment',
-                'Includes a skin assessment and a written plan you keep',
-                'One credit per client, at any branch',
-            ],
-            'New patients',
+        'nad-bermonths-promo' => [
+            'NAD+ IV Therapy: Bermonths promo',
+            'A session of NAD+ IV therapy for 5,499 pesos. Buy 8 sessions and get 2 free.',
+            'NAD+ (nicotinamide adenine dinucleotide) is a coenzyme found in the cells of the body. The drip is given by our nurses after a consultation.',
+            ['5,499 pesos per session', 'Buy 8 sessions, get 2 free'],
+            'Bermonths promo',
             null,
-            null,
-            '/media/photos/consultation.jpg',
+            'nad-iv-therapy',
+            '/media/photos/site/iv-lounge.jpg',
         ],
-        'hydra-facial-series' => [
-            'Hydra Facial series pricing',
-            'Three Hydra Facials booked together, priced per session.',
-            'Hydra Facial works best as a rhythm rather than a one off. Book three sessions as a series and each visit is priced below the single session rate.',
-            [
-                '2,990 pesos per session when you book three',
-                'Sessions stay valid for six months from the first visit',
-                'Rebook with the front desk at the end of each visit',
-            ],
-            'Series pricing',
+        '90-day-body-slim-down' => [
+            '90 Day Body Slim Down',
+            'A 90-day slimming program for 40,000 pesos. Regular price 60,000 pesos.',
+            "Slimming shots, Slimming Dome, Emsculpt and Peach Slim Solution over 90 days. The slimming shots are prescription injectables, so the program begins with a doctor's assessment.",
+            ['4 shots slimming shot (2.5 mg per shot)', '8 shots slimming shot (5.0 mg per shot)', '4 sessions Slimming Dome', '4 sessions Emsculpt', '1 vial Peach Slim Solution', '40,000 pesos (regular price 60,000 pesos)'],
+            'Package',
             null,
-            'hydra-facial',
-            '/media/photos/hydrafacial.jpg',
-        ],
-        'bridal-package' => [
-            'Bridal package',
-            'Trial, wedding day makeup and a facial in the weeks before.',
-            'A calm run up to the wedding: a trial where we agree the look, a facial two to three weeks before, and wedding day makeup that holds from ceremony to reception.',
-            [
-                'Bridal trial with a personal makeup lesson',
-                'Wedding day makeup for the bride at your venue',
-                'One pre-wedding facial at any branch',
-                'Metro Manila and Cebu City travel included',
-            ],
-            'Book six weeks ahead',
             null,
-            'bridal-makeup',
-            '/media/photos/bridal.jpg',
+            '/media/photos/site/body.jpg',
         ],
-        'skin-booster-set' => [
-            'Skin Booster set of three',
-            'Three skin booster sessions, four weeks apart, booked as a set.',
-            'Micro-injections of hyaluronic acid for hydration and glow, spaced four weeks apart so your doctor can review how your skin responds between sessions.',
-            [
-                'Three sessions of Skin Boosters at a set price',
-                'Doctor review before each session',
-                'Numbing cream included',
-            ],
-            'Runs to 31 December 2026',
-            '2026-12-31',
-            'skin-boosters',
-            '/media/photos/booster.jpg',
+        '30-days-slimming-program' => [
+            '30 Days Slimming Program',
+            'Prescription weight-management injections with sauna capsule, lipo mesotherapy and RF sessions, the full program for 35,000 pesos.',
+            "A 30-day program. The injections are a prescription medicine, so the program begins with a doctor's assessment.",
+            ['4 doses of a prescription injection pen', '4 sessions Sauna Slimming Capsule', '4 sessions Lipo Mesotherapy', '4 sessions RF Treatment', 'The full session: 35,000 pesos'],
+            'Package',
+            null,
+            null,
+            '/media/photos/site/treatment-room.jpg',
+        ],
+        'fat-kill-3-day-sale' => [
+            'Body Trio: 3 Day Sale',
+            'Five sessions each of Emslim, Cryo Fat and Meso Lipo for 14,999 pesos.',
+            'Three body treatments in one package, offered as a 3 day sale.',
+            ['5 sessions of Emslim', '5 sessions of Cryo Fat', '5 sessions of Meso Lipo', '14,999 pesos'],
+            '3 day sale',
+            null,
+            null,
+            '/media/photos/rf-body.jpg',
+        ],
+        'ultimate-slimming-package' => [
+            'Ultimate Slimming Package',
+            'Five sessions each of Mesolipo, Exilift and Emsculpture for 14,999 pesos.',
+            'Fat-dissolving injections, skin tightening and body contouring in one package.',
+            ['5 sessions Mesolipo', '5 sessions Exilift', '5 sessions Emsculpture', '14,999 pesos'],
+            'Package',
+            null,
+            null,
+            '/media/photos/site/body.jpg',
+        ],
+        'slimming-fit-iv-push' => [
+            'Slimming Fit IV Push',
+            '20 sessions of Vita Boost and 20 sessions of Slimming Drip for 8,888 pesos, shareable by 2 to 3 people.',
+            'Forty IV push sessions in one package that two or three people can share.',
+            ['20 sessions Vita Boost', '20 sessions Slimming Drip', '8,888 pesos', 'Shareable for 2 to 3 people'],
+            'Package',
+            null,
+            null,
+            '/media/photos/iv.jpg',
+        ],
+        'get-glow-drip' => [
+            'Get Glow Drip',
+            'Three sessions each of Platinum Drip, NAD+ and Vita Boost for 7,499 pesos. Shareable.',
+            'Nine drip sessions in one package that can be shared.',
+            ['3 sessions Platinum Drip', '3 sessions NAD+', '3 sessions Vita Boost', '7,499 pesos', 'Shareable'],
+            'Package',
+            null,
+            'platinum-drip',
+            '/media/photos/site/iv-lounge.jpg',
+        ],
+        'nad-facial-skin-booster' => [
+            'NAD+ plus Facial plus Skin Booster',
+            'NAD+ with a free facial and a free skin booster, for 12,500 pesos.',
+            'An NAD+ session, a facial that deep-cleans and exfoliates, and a hydrating skin booster.',
+            ['NAD+', 'Facial, free', 'Skin booster, free', '12,500 pesos'],
+            'Package',
+            null,
+            'nad-iv-therapy',
+            '/media/photos/site/facial.jpg',
+        ],
+        'ultimate-ua-whitening-package' => [
+            'Ultimate UA Whitening Package',
+            'Ten sessions each of diode UA laser, UA bleach and skin rejuve laser for 9,999 pesos.',
+            'An underarm (UA) package: diode laser, bleach and skin rejuvenation laser, ten sessions of each.',
+            ['10 sessions Diode UA Laser', '10 sessions UA Bleach', '10 sessions Skin Rejuve Laser', '9,999 pesos'],
+            'Package',
+            null,
+            'diode-laser-hair-removal',
+            '/media/photos/laser.jpg',
+        ],
+        'aqua-sponge-peel-4-sessions' => [
+            'Aqua Sponge Peel: 4 sessions',
+            'Four sessions of Aqua Sponge Peel bio-microneedling for 10,000 pesos.',
+            'Aqua Sponge Peel is suited to acne-prone skin, hyperpigmentation, uneven tone and texture, fine lines, large pores and keratosis pilaris.',
+            ['4 sessions for 10,000 pesos'],
+            'Package',
+            null,
+            'aqua-sponge-peel',
+            '/media/photos/site/texture.jpg',
+        ],
+        'gluta-drip-packages' => [
+            'Gluta Push & Gluta Drip packages: 5+1 and 10+3',
+            'Every gluta push and drip comes as a 5+1 or a 10+3 package.',
+            'Book five sessions and the sixth is free, or book ten and get three more.',
+            ['Bronze: 900 pesos per session, 3,699 pesos for 5+1, 7,299 pesos for 10+3', 'Gold: 1,800 pesos per session, 7,299 pesos for 5+1, 14,499 pesos for 10+3', 'Diamond Drip: 2,500 pesos per session, 9,999 pesos for 5+1, 19,999 pesos for 10+3', 'Platinum Drip: 3,000 pesos per session, 14,000 pesos for 5+1, 26,000 pesos for 10+3'],
+            'Package',
+            null,
+            'gluta-drip-bronze',
+            '/media/photos/iv.jpg',
+        ],
+        'lumin-seoul-drip-5-plus-1' => [
+            'Seoul Glow Drip: buy 5 + 1 free',
+            'Seoul Glow Drip for 2,500 pesos a session. Buy 5 sessions, get 1 free.',
+            'An all-in-one gluta drip with a powdery white booster.',
+            ['2,500 pesos per session', 'Buy 5, get 1 free'],
+            'Promo',
+            null,
+            'lumin-seoul-drip',
+            '/media/photos/site/iv-lounge.jpg',
+        ],
+        'hikari-drip-premium-5-plus-1' => [
+            'Rose Radiance Drip: buy 5 + 1 free',
+            'Rose Radiance Drip for 2,500 pesos a session. Buy 5 sessions, get 1 free.',
+            'A skin drip planned around brightening and healthy ageing.',
+            ['2,500 pesos per session', 'Buy 5, get 1 free'],
+            'Promo',
+            null,
+            'hikari-drip-premium',
+            '/media/photos/iv.jpg',
+        ],
+        'namiko-fusion-drip-packages' => [
+            'Wave Fusion Drip packages',
+            'Wave Fusion Drip for 2,000 pesos a session, 5 sessions for 9,000 pesos or 10 sessions for 15,000 pesos.',
+            'Gluta, tranexamic acid, CoQ10, ALA, B vitamins, zinc and collagen in one drip.',
+            ['2,000 pesos per session', '5 sessions for 9,000 pesos', '10 sessions for 15,000 pesos'],
+            'Promo',
+            null,
+            'namiko-fusion-drip',
+            '/media/photos/wellness.jpg',
+        ],
+        'sakura-kiyoshi-drip-packages' => [
+            'Blossom Drip packages',
+            'Blossom Drip, 5 sessions for 11,499 pesos or 10 sessions for 17,999 pesos.',
+            'A drip with collagen and vitamins for a fresh look.',
+            ['5 sessions for 11,499 pesos', '10 sessions for 17,999 pesos'],
+            'Promo',
+            null,
+            'sakura-kiyoshi-drip',
+            '/media/photos/site/iv-lounge.jpg',
+        ],
+        'cinderella-drips-5-plus-1' => [
+            'Midnight Glow Drip and Midnight Glow and Slim Drip',
+            'Midnight Glow Drip for 2,200 pesos and Midnight Glow and Slim Drip for 2,500 pesos a session, each buy 5 + 1.',
+            'Two drips, each also sold as a buy 5 + 1 series.',
+            ['Midnight Glow Drip: 2,200 pesos per session, buy 5 sessions + 1 free', 'Midnight Glow and Slim Drip: 2,500 pesos per session, buy 5 + 1'],
+            'Promo',
+            null,
+            'cinderella-drip',
+            '/media/photos/iv.jpg',
+        ],
+        'nctf-skin-booster-5000' => [
+            'NCTF Skin Booster for 5,000 pesos',
+            'NCTF skin booster, 1 vial per session, for 5,000 pesos.',
+            'A hyaluronic acid and vitamin skin booster for hydration and skin quality.',
+            ['5,000 pesos', '1 vial per session'],
+            'Promo',
+            null,
+            'nctf-skin-booster',
+            '/media/photos/site/skin-booster.jpg',
+        ],
+        '12d-hifu-20-off' => [
+            '12D HIFU: 20% off',
+            '12D HIFU for the whole body and face, now 20% off.',
+            'A non-invasive treatment using high-intensity focused ultrasound to lift, tighten and rejuvenate the skin.',
+            ['20% off', 'Treatment area: whole body and face'],
+            '20% off',
+            null,
+            '12d-hifu',
+            '/media/photos/site/lifting.jpg',
+        ],
+        'thermage-20-off' => [
+            'Thermage Skin Tightening: 20% off',
+            'Thermage skin tightening, now 20% off.',
+            'A non-invasive skin tightening treatment for the face and body.',
+            ['20% off'],
+            '20% off',
+            null,
+            'thermage',
+            '/media/photos/site/lifting.jpg',
+        ],
+        'vaginal-rejuvenation-30-off' => [
+            'Vaginal Rejuvenation: 30% off',
+            'Laser vaginal rejuvenation, now 30% off.',
+            'Laser vaginal tightening is a non-surgical procedure that uses laser energy on the vaginal area. It begins with a consultation.',
+            ['30% off'],
+            '30% off',
+            null,
+            'vaginal-rejuvenation',
+            '/media/photos/site/consultation.jpg',
         ],
     ];
 
@@ -129,29 +278,29 @@ class MarketingContentSeeder extends Seeder
             'Choosing your first facial',
             'Skin care',
             'A facial is not one treatment but a family of them. Here is how to pick the one that suits your skin and your calendar.',
-            "Facials differ by how much they exfoliate, how much downtime they involve and how often they should be repeated. A Hydra Facial is the gentlest starting point: cleansing, extraction and serum infusion in about an hour, with no downtime. A chemical peel goes further, using controlled exfoliation to refresh tone and texture, and usually needs three to six sessions spaced a few weeks apart.\n\nThe useful question is not which facial is strongest but which one fits your skin right now. If you have active breakouts, a doctor-led acne programme combined with extraction and home care usually works better than a single brightening facial. If your concern is dullness or pigmentation, a series planned in advance will do more than repeated one-offs.\n\nBring your current routine to the consultation, including prescription creams and anything you use for acne or retinol. Your practitioner needs that picture to advise a plan you can actually follow, and to tell you honestly if the treatment you asked for is not the one you need.\n\nMost clients see a difference after one visit and a clearer difference after a planned series. We will give you the plan in writing, with the number of sessions and the price, before you commit to anything.",
+            "Facials differ by how much they exfoliate, how much downtime they involve and how often they should be repeated. A Hydrafacial is the gentlest starting point: cleansing, extraction and serum infusion in about an hour, with no downtime. A Diamond Peel or an Aqua Sponge Peel goes further, exfoliating to refresh tone and texture, and works best as a series spaced a few weeks apart.\n\nThe useful question is not which facial is strongest but which one fits your skin right now. If you have active breakouts, a doctor-led acne programme combined with extraction and home care usually works better than a single brightening facial. If your concern is dullness or pigmentation, a series planned in advance will do more than repeated one-offs.\n\nBring your current routine to the consultation, including prescription creams and anything you use for acne or retinol. Your practitioner needs that picture to advise a plan you can actually follow, and to tell you honestly if the treatment you asked for is not the one you need.\n\nHow skin responds differs from person to person. We will give you the plan in writing, with the number of sessions and the price, before you commit to anything.",
             [
-                'Gentle first: a Hydra Facial suits most skin with no downtime',
+                'Gentle first: a Hydrafacial suits most skin with no downtime',
                 'Peels and lasers work as a series, not as a single visit',
                 'Bring your current routine, including prescriptions, to the consultation',
             ],
-            '/media/photos/facial.jpg',
-            'Dr. Sofia Reyes',
+            '/media/photos/site/journal-1.jpg',
+            'Aesthetic Clinic clinical team',
             4,
             5,
         ],
         'what-happens-in-a-consultation' => [
             'What happens in a consultation',
             'Clinic news',
-            'A first visit at Patrice is an assessment, not a sales conversation. Here is how the forty minutes are spent.',
-            "We start with what brought you in. Your practitioner asks about your concerns, how long you have had them, what you have tried and what you did not like about it. History matters: medicines, allergies, pregnancy or breastfeeding, recent treatments elsewhere, and any skin or health condition that changes what is safe.\n\nNext comes the assessment. Your skin is examined under good light, sometimes with a lamp or a camera, and your practitioner explains what they see in plain language. You are welcome to photograph anything you want to remember.\n\nThen the plan. Where a treatment is appropriate, you receive the options with prices, the number of sessions, realistic downtime and what aftercare involves. Where we think a treatment is not in your interest, we say so, and where a referral is more appropriate we will help you find one.\n\nThe consultation fee is 1,500 pesos, and on a first visit it is credited against your first treatment booked within 30 days.",
+            'A first visit at Aesthetic Clinic is an assessment, not a sales conversation. Here is how the forty minutes are spent.',
+            "We start with what brought you in. Your practitioner asks about your concerns, how long you have had them, what you have tried and what you did not like about it. History matters: medicines, allergies, pregnancy or breastfeeding, recent treatments elsewhere, and any skin or health condition that changes what is safe.\n\nNext comes the assessment. Your skin is examined under good light, sometimes with a lamp or a camera, and your practitioner explains what they see in plain language. You are welcome to photograph anything you want to remember.\n\nThen the plan. Where a treatment is appropriate, you receive the options with prices, the number of sessions, realistic downtime and what aftercare involves. Where we think a treatment is not in your interest, we say so, and where a referral is more appropriate we will help you find one.",
             [
                 'Assessment first, treatment second',
                 'You leave with a written plan and prices',
                 'No treatment is booked on the day unless you ask for it',
             ],
-            '/media/photos/consultation.jpg',
-            'Dr. Adrian Santos',
+            '/media/photos/site/journal-2.jpg',
+            'Aesthetic Clinic clinical team',
             3,
             9,
         ],
@@ -165,13 +314,13 @@ class MarketingContentSeeder extends Seeder
                 'Avoid massage and active skincare for 48 hours',
                 'Call the clinic the same day about anything that worries you',
             ],
-            '/media/photos/botox.jpg',
-            'Dr. Adrian Santos',
+            '/media/photos/site/journal-3.jpg',
+            'Aesthetic Clinic clinical team',
             4,
             13,
         ],
-        'sunscreen-in-manila' => [
-            'Sunscreen in Manila: what actually matters',
+        'sunscreen-in-the-philippines' => [
+            'Sunscreen in the Philippines: what actually matters',
             'Skin care',
             'Between the heat, the humidity and the commute, sunscreen here has to do more than sit in a bag.',
             "Broad spectrum matters more than the number. A sunscreen labelled SPF 50 but PA++ leaves you short on UVA, which is the part that drives pigmentation and ageing. Look for PA+++ or PA++++, or a label that says broad spectrum with a UVA rating.\n\nTexture decides whether you will use it. In this climate, a light gel or fluid for everyday and a heavier cream for air-conditioned days is a practical pair. Two fingers worth for the face and neck, reapplied every two to three hours outdoors, is the aim. Makeup with SPF is a bonus, not your main protection.\n\nTreatments raise the stakes. After a peel, a laser session or any injectable, your skin is more sensitive to the sun and to heat. Sunscreen in the morning, a hat at midday and shade where you can find it will protect the result you paid for.\n\nIf you are unsure which formula suits your skin, bring your current one to your next visit and we will look at it with you.",
@@ -180,8 +329,8 @@ class MarketingContentSeeder extends Seeder
                 'Reapply every two to three hours when you are outdoors',
                 'After a treatment, sun protection protects the result',
             ],
-            '/media/photos/skin-closeup.jpg',
-            'Dr. Sofia Reyes',
+            '/media/photos/site/journal-4.jpg',
+            'Aesthetic Clinic clinical team',
             3,
             18,
         ],
@@ -195,8 +344,8 @@ class MarketingContentSeeder extends Seeder
                 'Keep skincare simple between visits',
                 'Weekly photos in the same light show progress that memory misses',
             ],
-            '/media/photos/laser.jpg',
-            'Dr. Maya Navarro',
+            '/media/photos/site/journal-5.jpg',
+            'Aesthetic Clinic clinical team',
             4,
             22,
         ],
@@ -210,8 +359,8 @@ class MarketingContentSeeder extends Seeder
                 'Scalp comfort and gentle styling support every programme',
                 'Judge hair progress at three and six months, with photos',
             ],
-            '/media/photos/prp.jpg',
-            'Dr. Maya Navarro',
+            '/media/photos/site/journal-6.jpg',
+            'Aesthetic Clinic clinical team',
             3,
             27,
         ],
@@ -221,11 +370,11 @@ class MarketingContentSeeder extends Seeder
     public const PAGES = [
         'privacy-policy' => [
             'Privacy Policy',
-            'How Patrice Beauty Lounge Aesthetics collects, uses, stores and protects personal information, in line with the Data Privacy Act of 2012 (Republic Act 10173).',
+            'How Aesthetic Clinic collects, uses, stores and protects personal information, in line with the Data Privacy Act of 2012 (Republic Act 10173).',
             0,
             [
                 ['heading' => 'Who we are', 'paragraphs' => [
-                    'Patrice Beauty Lounge Aesthetics operates aesthetic and wellness clinics in Makati, BGC and Cebu. We are the personal information controller for the information described in this policy.',
+                    'Aesthetic Clinic operates aesthetic and wellness clinics in Makati, BGC and Cebu. We are the personal information controller for the information described in this policy.',
                     'Questions about privacy, or a request to exercise your rights, can be sent to the clinic email address on our contact page or raised at the branch where you are treated. We aim to respond within fifteen working days.',
                 ]],
                 ['heading' => 'What we collect', 'paragraphs' => [
@@ -275,11 +424,11 @@ class MarketingContentSeeder extends Seeder
         ],
         'terms' => [
             'Terms of Service',
-            'The terms that apply when you use this website, book an appointment with Patrice Beauty Lounge Aesthetics, or hold a membership.',
+            'The terms that apply when you use this website, book an appointment with Aesthetic Clinic, or hold a membership.',
             0,
             [
                 ['heading' => 'Using this website', 'paragraphs' => [
-                    'This website is provided so that you can learn about our treatments and book appointments. It is a demonstration site: the clinic, the practitioners, the prices and the reviews shown are fictional, and no real medical service is provided through it.',
+                    'This website is provided so that you can learn about our treatments and book appointments.',
                     'Please do not misuse the site, attempt to reach data that is not yours, or submit information that is false or that belongs to someone else.',
                 ]],
                 ['heading' => 'Bookings and confirmations', 'paragraphs' => [
@@ -308,7 +457,7 @@ class MarketingContentSeeder extends Seeder
                 ]],
                 ['heading' => 'Content and intellectual property', 'paragraphs' => [
                     'The text, layout and photography on this site belong to the clinic or its licensors. Please do not reuse them commercially without written permission.',
-                    'Photographs used on this demonstration site come from royalty free libraries and are credited where the licence requires it.',
+                    'Photographs on this site come from royalty free libraries, credited where the licence requires it.',
                 ]],
                 ['heading' => 'Limits of liability', 'paragraphs' => [
                     'To the extent the law allows, we are not liable for indirect or consequential loss arising from use of this website or from a booking made through it. Nothing in these terms limits any right you have under Philippine consumer and health laws.',
@@ -361,30 +510,41 @@ class MarketingContentSeeder extends Seeder
         $org = ['organization_id' => $organization->id];
 
         $sort = 0;
-        foreach (self::TIERS as $slug => [$name, $tagline, $price, $benefits, $note, $featured]) {
+        // Membership is demo content: an installation on live data starts with
+        // none, and the site hides membership until an active tier exists.
+        foreach (app()->runningUnitTests() || config('clinic.demo') ? self::TIERS : [] as $slug => [$name, $tagline, $price, $benefits, $note, $featured]) {
             MembershipTier::withoutGlobalScopes()->updateOrCreate($org + ['slug' => $slug], [
                 'name' => $name, 'tagline' => $tagline, 'price_monthly' => $price, 'benefits' => $benefits,
                 'note' => $note, 'is_featured' => $featured, 'sort' => $sort++,
             ]);
         }
 
+        // Like the menu, the offers are the office's once loaded: they are only
+        // written when there are none, so an offer switched off stays off.
         $sort = 0;
-        foreach (self::PROMOTIONS as $slug => [$title, $summary, $description, $details, $badge, $endsOn, $treatment, $image]) {
-            Promotion::withoutGlobalScopes()->updateOrCreate($org + ['slug' => $slug], [
+        // Seeded as plain offers, then sorted into packages and promotions
+        // by the same conversion the live rows went through.
+        $fresh = Promotion::withoutGlobalScopes()->where($org)->doesntExist() && DB::table('packages')->where($org)->doesntExist();
+        foreach ($fresh ? self::PROMOTIONS : [] as $slug => [$title, $summary, $description, $details, $badge, $endsOn, , $image]) {
+            Promotion::withoutGlobalScopes()->firstOrCreate($org + ['slug' => $slug], [
                 'title' => $title,
                 'summary' => $summary,
                 'description' => $description,
                 'details' => $details,
                 'badge' => $badge,
                 'ends_on' => $endsOn,
-                'treatment_id' => $treatment ? Treatment::withoutGlobalScopes()->where($org + ['slug' => $treatment])->value('id') : null,
                 'image' => $image,
+                'is_active' => true,
                 'sort' => $sort++,
             ]);
         }
 
+        if ($fresh) {
+            OfferingsConversion::run();
+        }
+
         foreach (self::POSTS as $slug => [$title, $category, $excerpt, $body, $takeaways, $image, $author, $minutes, $daysAgo]) {
-            Post::withoutGlobalScopes()->updateOrCreate($org + ['slug' => $slug], [
+            Post::withoutGlobalScopes()->firstOrCreate($org + ['slug' => $slug], [
                 'title' => $title,
                 'category' => $category,
                 'excerpt' => $excerpt,

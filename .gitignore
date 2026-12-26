@@ -49,3 +49,22 @@ yarn-error.log
 /public/media/photos/staff
 /public/media/photos/products
 /public/media/photos/treatments
+
+# Local tool output and one-off files, never source
+/.impeccable/hook.cache.json
+/deploy.log
+/deploy.err
+/deploy.pid
+/*.sql
+/*.whl
+/marketing/
+
+# SSH / PuTTY keys kept in the project folder must never be committed
+*.ppk
+*.pub
+/glutarepubliq .ssh
+
+# Impeccable runtime state (seed keys, decision rounds, captures)
+/.impeccable/questions/
+/.impeccable/review/
+/.impeccable/mocks/

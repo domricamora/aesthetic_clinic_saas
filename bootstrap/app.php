@@ -2,8 +2,10 @@
 
 use App\Http\Middleware\CacheFrontendAssets;
 use App\Http\Middleware\CaptureAttribution;
+use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\TrackPageView;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,12 +22,20 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // The client portal has its own sign-in page, and a signed-in client
+        // trying a portal sign-in page goes to their portal.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('my', 'my/*') ? route('portal.login') : route('login'));
+        $middleware->redirectUsersTo(fn (Request $request) => $request->is('my', 'my/*') ? route('portal.home') : route('dashboard'));
+
         $middleware->web(append: [
+            EnsureAccountIsActive::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             CaptureAttribution::class,
+            TrackPageView::class,
             AddLinkHeadersForPreloadedAssets::class,
             CacheFrontendAssets::class,
+
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

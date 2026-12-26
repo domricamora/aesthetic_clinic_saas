@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { ConfirmDelete } from '@/components/admin/confirm-delete';
 import { useCan } from '@/lib/admin';
 import type { Labels } from '@/lib/admin';
 import { personTone } from '@/lib/people';
@@ -46,6 +47,7 @@ export default function PayrollIndex({
     monthly_payroll,
 }: Props) {
     const can = useCan();
+    const canDeleteRuns = can('approvals.decide');
     const [open, setOpen] = useState(false);
     const form = useForm({
         label: `Payroll ${new Date().toLocaleString('en-PH', { month: 'long', year: 'numeric' })}`,
@@ -207,6 +209,11 @@ export default function PayrollIndex({
                                 <th className="px-4 py-3 font-normal">
                                     Status
                                 </th>
+                                {canDeleteRuns && (
+                                    <th className="px-4 py-3 text-right font-normal">
+                                        Actions
+                                    </th>
+                                )}
                             </tr>
                         </thead>
                         <tbody>
@@ -248,12 +255,23 @@ export default function PayrollIndex({
                                             {statuses[run.status] ?? run.status}
                                         </span>
                                     </td>
+                                    {canDeleteRuns && (
+                                        <td className="px-4 py-3 text-right">
+                                            <ConfirmDelete
+                                                name={run.label}
+                                                url={
+                                                    payroll.destroy(run.id).url
+                                                }
+                                                note="Deletes this run, voids its accounting entries, reopens unpaid vouchers, and keeps paid vouchers and the audit trail."
+                                            />
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                             {runs.length === 0 && (
                                 <tr>
                                     <td
-                                        colSpan={7}
+                                        colSpan={canDeleteRuns ? 8 : 7}
                                         className="px-4 py-10 text-center text-muted-foreground"
                                     >
                                         No pay run yet. Start one to calculate

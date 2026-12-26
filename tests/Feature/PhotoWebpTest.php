@@ -21,7 +21,7 @@ afterEach(function () {
 
 function manager(): User
 {
-    return User::where('email', 'owner@patrice.test')->firstOrFail();
+    return User::where('email', 'owner@aestheticclinic.test')->firstOrFail();
 }
 
 function shopBalm(): Product
@@ -29,10 +29,19 @@ function shopBalm(): Product
     return Product::where('slug', 'cleansing-balm-100ml')->firstOrFail();
 }
 
+it('provides the CSRF token used by standalone image uploads', function () {
+    $this->get('/login')
+        ->assertOk()
+        ->assertSee('<meta name="csrf-token" content="', false)
+        ->assertDontSee('<meta name="csrf-token" content="">', false)
+        ->assertSee('<meta name="photo-upload-limit" content="', false)
+        ->assertCookie('XSRF-TOKEN');
+});
+
 it('turns a jpeg into a webp, whatever the extension says', function () {
     $path = (new UploadPhoto)(
         UploadedFile::fake()->image('portrait.jpg', 900, 1200),
-        'Camille Rivera',
+        'Paolo Garcia',
     );
 
     expect($path)->toEndWith('.webp')
@@ -111,7 +120,7 @@ it('stores a product photo as webp and puts it on the record', function () {
 });
 
 it('keeps a staff photo in its own folder, away from product photos', function () {
-    $staffPath = (new UploadPhoto)(UploadedFile::fake()->image('a.jpg'), 'Camille Rivera');
+    $staffPath = (new UploadPhoto)(UploadedFile::fake()->image('a.jpg'), 'Paolo Garcia');
     $productPath = (new UploadPhoto('products'))(UploadedFile::fake()->image('b.jpg'), 'Balm');
 
     expect($staffPath)->toStartWith('/media/photos/staff/')
@@ -150,7 +159,7 @@ it('removes a product photo without touching a clinic image that predates it', f
 });
 
 it('will not let the desk change a photo without the permission', function () {
-    $reception = User::where('email', 'reception@patrice.test')->firstOrFail();
+    $reception = User::where('email', 'reception@aestheticclinic.test')->firstOrFail();
 
     $this->actingAs($reception)
         ->post('/admin/catalog/products/'.shopBalm()->id.'/photo', [

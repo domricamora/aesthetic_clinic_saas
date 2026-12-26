@@ -11,14 +11,34 @@ const peso = new Intl.NumberFormat('en-PH', {
 export const money = (value: number): string => peso.format(value);
 
 export type Sellable = {
-    kind: 'service' | 'product';
+    kind: 'service' | 'product' | 'package' | 'promotion' | 'custom';
     id: number;
     name: string;
     price: number;
     stock: number | null;
+    /** A line of the service's price list (an area or a package). */
+    option?: string;
+    /** What a package or promotion contains, in words. */
+    detail?: string;
+    /** none | deferred | installment | both, for packages and promotions. */
+    payment_option?: string;
+    ends_on?: string | null;
 };
 
-export type CartLine = Sellable & { quantity: number };
+/** A line in the cart. `listPrice` is set when someone with pos.price_override typed a price. */
+export type CartLine = Sellable & {
+    quantity: number;
+    listPrice?: number;
+    uid: string;
+};
+
+export type TillClient = {
+    id: number;
+    name: string;
+    phone: string | null;
+    points: number;
+    is_vip: boolean;
+};
 
 export type SaleRow = {
     id: number;
@@ -34,6 +54,13 @@ export type SaleRow = {
 };
 
 export type SaleDetail = {
+    /** The selling branch's receipt details; empty ones fall back to the clinic's. */
+    receipt?: {
+        receipt_name: string | null;
+        receipt_tin: string | null;
+        receipt_address: string | null;
+        receipt_footer: string | null;
+    } | null;
     id: number;
     reference: string;
     status: string;
@@ -53,13 +80,34 @@ export type SaleDetail = {
     balance: number;
     paid_at: string | null;
     created_at: string;
+    client_id: number | null;
     items: {
         kind: string;
         description: string;
         quantity: number;
         unit_price: number;
+        list_price: number | null;
         line_total: number;
     }[];
+    sessions: {
+        name: string;
+        total: number;
+        used: number;
+        expires_on: string | null;
+    }[];
+    plan: {
+        type: string;
+        status: string;
+        down_payment: number;
+        frequency: string;
+        schedule: {
+            sequence: number;
+            due_on: string;
+            amount: number;
+            paid: number;
+            state: 'paid' | 'overdue' | 'due';
+        }[];
+    } | null;
     payments: {
         id: number;
         method: string;
@@ -102,14 +150,54 @@ export function cartTotals(
     return { subtotal, discount, total: Math.max(0, subtotal - discount) };
 }
 
+export function splitPlan(
+    financed: number,
+    count: number,
+    frequency: string,
+    first: string,
+): { due_on: string; amount: number }[] {
+    if (!first || count < 1 || financed <= 0) return [];
+    const each = Math.floor((financed / count) * 100) / 100;
+
+    return Array.from({ length: count }, (_, i) => {
+        const date = new Date(`${first}T12:00:00`);
+        if (frequency === 'weekly') date.setDate(date.getDate() + 7 * i);
+        else if (frequency === 'biweekly')
+            date.setDate(date.getDate() + 14 * i);
+        else {
+            // Like Carbon's addMonthsNoOverflow: 31 January + 1 month is 28 February.
+            const dayOfMonth = date.getDate();
+            date.setDate(1);
+            date.setMonth(date.getMonth() + i);
+            const last = new Date(
+                date.getFullYear(),
+                date.getMonth() + 1,
+                0,
+            ).getDate();
+            date.setDate(Math.min(dayOfMonth, last));
+        }
+
+        return {
+            due_on: date.toISOString().slice(0, 10),
+            amount:
+                i === count - 1
+                    ? Math.round((financed - each * (count - 1)) * 100) / 100
+                    : each,
+        };
+    });
+}
+
 export type RegisterProps = {
     branch_id: number;
     branches: { id: number; name: string }[];
     lead: { id: number; name: string; phone: string | null } | null;
+    client: TillClient | null;
     query: string;
     services: Sellable[];
     products: Sellable[];
-    promotions: { id: number; title: string }[];
+    packages: Sellable[];
+    promotions: Sellable[];
+    plan_frequencies: Labels;
     methods: Labels;
     available_methods: string[];
     statuses: Labels;

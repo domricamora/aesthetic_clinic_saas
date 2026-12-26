@@ -1,33 +1,46 @@
 <?php
 
 /*
-| Brand and business settings for the clinic. The demo brand is fictional.
-| Change the clinic here or in .env, never in components (plan.md §3).
+| Brand and business settings for the clinic. "Aesthetic Clinic" is the
+| generic demo brand of the Recursive Frog clinic platform; every value can be
+| changed here or in .env, never in components.
 */
 
 return [
 
+    // A demonstration install: every module filled with fictional activity.
+    // Set CLINIC_DEMO=false for a clinic running on its own live data.
+    'demo' => (bool) env('CLINIC_DEMO', true),
+
     // Organization slug the public website belongs to.
-    'organization' => env('CLINIC_ORGANIZATION', 'patrice'),
+    'organization' => env('CLINIC_ORGANIZATION', 'aesthetic-clinic'),
 
-    'name' => env('CLINIC_NAME', 'Patrice Beauty Lounge Aesthetics'),
-    'short_name' => env('CLINIC_SHORT_NAME', 'Patrice'),
-    'tagline' => env('CLINIC_TAGLINE', 'Beauty that enhances who you already are.'),
-    'logo' => env('CLINIC_LOGO', '/favicon.svg'),
+    'name' => env('CLINIC_NAME', 'Aesthetic Clinic'),
+    'short_name' => env('CLINIC_SHORT_NAME', 'Aesthetic Clinic'),
+    'tagline' => env('CLINIC_TAGLINE', 'Skin, quietly perfected.'),
+    'descriptor' => env('CLINIC_DESCRIPTOR', 'Skin · Laser · Body'),
 
+    /*
+     * Brand marks in public/media/brand
+     */
+    'logo' => env('CLINIC_LOGO', 'media/brand/mark.svg'),
+    'logo_fallback' => env('CLINIC_LOGO_FALLBACK', 'media/brand/mark.svg'),
+    'logo_light' => env('CLINIC_LOGO_LIGHT', 'media/brand/mark-light.svg'),
+
+    // Eggshell, linen, sand, sage, hunter. Mirrored by the @theme tokens in resources/css/app.css.
     'colors' => [
-        'primary' => '#3E1459',
-        'primary_deep' => '#2A0B3D',
-        'violet' => '#7822B8',
-        'accent' => '#D4AE6A',
-        'lilac' => '#E7DAF2',
-        'ink' => '#1E0F2B',
+        'eggshell' => '#F9F6F1',
+        'linen' => '#EDE3D9',
+        'sand' => '#CDC0B0',
+        'sage' => '#727A6B',
+        'hunter' => '#35422E',
+        'ink' => '#1F271B',
     ],
 
     'contact' => [
         'address' => env('CLINIC_ADDRESS', '28 Amorsolo Street, Legaspi Village, Makati City'),
-        'phone' => env('CLINIC_PHONE', '0917 177 7201'),
-        'email' => env('CLINIC_EMAIL', 'hello@patrice.test'),
+        'phone' => env('CLINIC_PHONE', '0917 000 0000'),
+        'email' => env('CLINIC_EMAIL', 'hello@aestheticclinic.test'),
     ],
 
     'social' => [
@@ -40,10 +53,16 @@ return [
     'currency_symbol' => env('CLINIC_CURRENCY_SYMBOL', '₱'),
     'timezone' => env('CLINIC_TIMEZONE', 'Asia/Manila'),
 
+    // Used by `php artisan clinic:backup`; give the full path when it is not on PATH (WAMP).
+    'mysqldump' => env('CLINIC_MYSQLDUMP', 'mysqldump'),
+
+    // Unique platform serial number (only Recursive Frog has this).
+    'serial' => env('CLINIC_SERIAL', 'RF-AC-2026-'.strtoupper(substr(md5(env('APP_KEY', 'default')), 0, 8))),
+
     'hours' => [
         'mon-fri' => '10:00-20:00',
-        'sat' => '10:00-18:00',
-        'sun' => 'closed',
+        'sat' => '10:00-19:00',
+        'sun' => '11:00-18:00',
     ],
 
     // Default for each module flag (Laravel Pennant, per organization).

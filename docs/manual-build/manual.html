@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aesthetic Clinic: staff manual</title>
+<style>
+@page { size: A4; margin: 18mm; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.55;
+  color: #1F271B;
+  background: #ffffff;
+}
+h1, h2, h3, h4 {
+  font-family: Georgia, "Times New Roman", serif;
+  color: #35422E;
+  font-weight: normal;
+  line-height: 1.25;
+}
+h2 {
+  font-size: 18pt;
+  margin: 0 0 10pt 0;
+  padding-bottom: 6pt;
+  border-bottom: 1px solid #CDC0B0;
+  page-break-before: always;
+  break-after: avoid;
+}
+h3 { font-size: 13pt; margin: 16pt 0 6pt 0; break-after: avoid; }
+p { margin: 0 0 8pt 0; }
+ul, ol { margin: 0 0 8pt 0; padding-left: 18pt; }
+li { margin: 0 0 3pt 0; }
+strong { color: #1F271B; font-weight: 600; }
+code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 9.5pt;
+  background: #F4EFE7;
+  padding: 0 3px;
+}
+hr { display: none; }
+a { color: #35422E; text-decoration: none; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 10pt 0; }
+th, td { border: 1px solid #CDC0B0; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+th { background: #F4EFE7; color: #35422E; }
+
+.cover {
+  height: 261mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  page-break-after: always;
+}
+.cover .kicker {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 10pt;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #35422E;
+  margin-bottom: 14pt;
+}
+.cover h1 {
+  font-size: 34pt;
+  margin: 0 0 14pt 0;
+  border-top: 1px solid #CDC0B0;
+  padding-top: 18pt;
+}
+.cover .subtitle { font-size: 13pt; color: #1F271B; margin: 0 0 28pt 0; }
+.cover .date { font-size: 10.5pt; color: #35422E; }
+
+.contents { page-break-after: always; }
+.contents h2 {
+  page-break-before: auto;
+  border-bottom: 1px solid #CDC0B0;
+}
+.contents ul { list-style: none; padding-left: 0; margin: 0; }
+.contents ul ul { padding-left: 16pt; }
+.contents li { margin: 0 0 4pt 0; }
+.contents > div > ul > li { margin-top: 8pt; font-family: Georgia, serif; color: #35422E; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="kicker">Staff manual</div>
+  <h1>Aesthetic Clinic: staff manual</h1>
+  <p class="subtitle">How to run the front desk, the till, stock, people and the books</p>
+  <p class="date">27 December 2026</p>
+</section>
+<nav class="contents">
+  <h2>Contents</h2>
+  <div class="toc">
+<ul>
+<li><a href="#1-everyone">1. Everyone</a><ul>
+<li><a href="#signing-in-safely">Signing in safely</a></li>
+<li><a href="#finding-things-fast">Finding things fast</a></li>
+</ul>
+</li>
+<li><a href="#2-reception">2. Reception</a><ul>
+<li><a href="#the-days-agenda">The day's agenda</a></li>
+<li><a href="#appointments">Appointments</a></li>
+<li><a href="#leads-and-enquiries">Leads and enquiries</a></li>
+<li><a href="#notifications">Notifications</a></li>
+<li><a href="#website-chat">Website chat</a></li>
+</ul>
+</li>
+<li><a href="#3-cashier">3. Cashier</a><ul>
+<li><a href="#ringing-up-a-sale-point-of-sale">Ringing up a sale (Point of sale)</a></li>
+<li><a href="#using-a-prepaid-session">Using a prepaid session</a></li>
+<li><a href="#taking-an-installment-or-a-balance">Taking an installment or a balance</a></li>
+<li><a href="#refunds">Refunds</a></li>
+<li><a href="#daily-sales-and-takings">Daily sales and takings</a></li>
+</ul>
+</li>
+<li><a href="#4-inventory">4. Inventory</a></li>
+<li><a href="#5-branch-manager-and-owner">5. Branch manager and owner</a><ul>
+<li><a href="#dashboard-figures">Dashboard figures</a></li>
+<li><a href="#staff-hr">Staff (HR)</a></li>
+<li><a href="#payroll">Payroll</a></li>
+<li><a href="#accounting">Accounting</a></li>
+<li><a href="#branches">Branches</a></li>
+<li><a href="#clients">Clients</a></li>
+<li><a href="#sales-report">Sales report</a></li>
+<li><a href="#blog">Blog</a></li>
+<li><a href="#roles-and-permissions-super-admin">Roles and permissions (Super Admin)</a></li>
+<li><a href="#staff-accounts">Staff accounts</a></li>
+<li><a href="#website-traffic">Website traffic</a></li>
+<li><a href="#website-pages">Website pages</a></li>
+<li><a href="#clinic-settings">Clinic settings</a></li>
+<li><a href="#audit-log">Audit log</a></li>
+</ul>
+</li>
+<li><a href="#6-what-the-website-does-on-its-own">6. What the website does on its own</a></li>
+<li><a href="#7-when-something-needs-attention">7. When something needs attention</a><ul>
+<li><a href="#protecting-client-information">Protecting client information</a></li>
+</ul>
+</li>
+</ul>
+</div>
+
+</nav>
+<main>
+<p>This guide is for the people who run the clinic day to day. Each part says who it is for. You only see the screens your role allows, so if a menu item below is missing, your role does not include it. Ask the owner if you need it.</p>
+<p><strong>A practical guide to appointments, clients, sales and daily clinic operations.</strong></p>
+<p>Updated 27 October 2026</p>
+<p>Sign in at <strong>/login</strong> on the clinic website (the "Staff login" link in the footer).</p>
+<hr />
+<h2 id="1-everyone">1. Everyone</h2>
+<h3 id="signing-in-safely">Signing in safely</h3>
+<ul>
+<li>Use your own account. Never share a password: the audit log records who did what.</li>
+<li>Turn on <strong>two-factor authentication</strong> under your name (bottom left) &gt; <strong>Settings</strong> &gt; <strong>Security</strong>. Scan the code with an authenticator app (Google Authenticator, Microsoft Authenticator) and keep the recovery codes somewhere safe.</li>
+<li>If <strong>Continue with Google</strong> is available on the sign-in page, use the verified Google account that matches your clinic email. Your clinic account must already exist, and two-factor authentication is still required if enabled.</li>
+<li>Forgot your password? Use "Forgot password" on the sign-in page, or ask the owner to set a new one.</li>
+</ul>
+<h3 id="finding-things-fast">Finding things fast</h3>
+<p>Press <strong>Ctrl + K</strong> (Cmd + K on a Mac) anywhere in the office to jump to a screen or search leads by name, phone or email.</p>
+<hr />
+<h2 id="2-reception">2. Reception</h2>
+<h3 id="the-days-agenda">The day's agenda</h3>
+<p><strong>Dashboard</strong> shows today's appointments in time order. Change a visit's status straight from the list: pending, confirmed, checked in, in consultation, in treatment, completed, cancelled, no show or rescheduled.</p>
+<h3 id="appointments">Appointments</h3>
+<p><strong>Appointments</strong> shows one day at a time. Use the arrows or the date picker to move between days and the branch filter to see one clinic.</p>
+<ul>
+<li><strong>New appointment</strong>: pick the client (or type a new one), treatment, branch, doctor or "first available", date and time. Only free times are offered, so a doctor can never be double booked.</li>
+<li><strong>Move</strong> a visit to another time or doctor from its row.</li>
+<li><strong>Check in</strong> when the client arrives.</li>
+</ul>
+<p>Online bookings from the website appear here by themselves, marked <em>pending</em>. Call or message the client and set them to <em>confirmed</em>.</p>
+<h3 id="leads-and-enquiries">Leads and enquiries</h3>
+<p>Every website enquiry, booking and chat becomes a <strong>lead</strong>, with where it came from (Facebook, Google, a campaign link) and whether the person agreed to be contacted.</p>
+<ul>
+<li><strong>Leads</strong> lists them by stage: New, Contacted, Consultation booked, and so on up to VIP. Click the stage tabs to filter, or search by name, phone or email.</li>
+<li>Open a lead to move it along the pipeline (click a stage), add notes, and see its full history.</li>
+<li>Leads are for sales follow-up only. Never write medical details on a lead.</li>
+<li><strong>Client record</strong>: on a lead, staff who use the till see visits, last visit, amount paid to date and every purchase. <strong>Ring up a sale</strong> from the lead so the sale lands on their record.</li>
+<li><strong>Contact details are masked</strong> ("0917 ••• ••34") for everyone but the owner. Press <strong>Show contact details</strong> on the lead to see one client's number and email; each time is written to the audit log. Only the owner can <strong>Export clients</strong> (a spreadsheet of every client with contacts), and that is logged too.</li>
+<li>Staff tied to a branch see their branch's leads plus enquiries that did not name a branch.</li>
+</ul>
+<h3 id="notifications">Notifications</h3>
+<p>The bell at the top right shows new alerts for your work: website enquiries and chats (people who handle leads), online bookings (people who handle the diary, for their own branch) and stock to count (stock staff). Click one to open it.</p>
+<h3 id="website-chat">Website chat</h3>
+<p><strong>Chat</strong> is the inbox for the chat window on the website. The number on the menu shows chats waiting. Reply from the conversation screen; the visitor sees it within seconds. Close a conversation when it is done.</p>
+<hr />
+<h2 id="3-cashier">3. Cashier</h2>
+<h3 id="ringing-up-a-sale-point-of-sale">Ringing up a sale (Point of sale)</h3>
+<ol>
+<li>Open <strong>Point of sale</strong>.</li>
+<li>Search or filter (Services, Products, Packages, Promotions) and tap items to add them. Prices come from <strong>Offerings</strong>. Services with a price list appear once per line, for example "9D HIFU (Face &amp; Neck)".</li>
+<li>Find the client by name or mobile, or type a new client's name and mobile. Packages and promotions need the client: their sessions go on the client's profile.</li>
+<li>Staff whose role may change prices see a <strong>Price</strong> box on each line and can add a <strong>custom line</strong>; both are written to the audit log. Staff whose role may give discounts see the discount box (percent or amount off; over the branch limit it goes to the owner).</li>
+<li>Choose how the client pays: <strong>Pay in full</strong>, <strong>Pay later</strong> or <strong>Installments</strong> (only shown when every item allows it, or when the role may offer plans on anything). For a plan, set the number of installments, how often and the first due date; the amount taken today is the down payment and the schedule is shown before you save.</li>
+<li>Choose the payment method and enter the amount received. For cash the change is shown.</li>
+<li>Complete the sale. The receipt opens; print it from there. It lists any sessions put on the client and the plan schedule.</li>
+</ol>
+<h3 id="using-a-prepaid-session">Using a prepaid session</h3>
+<p>Open the client (<strong>Clients</strong>, or the link on the receipt) &gt; <strong>Sessions</strong> &gt; <strong>Use a session</strong>. Choose the branch, how many, and who gave it. The treatment's recipe comes off that branch's shelf.</p>
+<h3 id="taking-an-installment-or-a-balance">Taking an installment or a balance</h3>
+<p>Open the sale's receipt and use <strong>Take a payment</strong>. The amount fills in with the next installment due. <strong>Payment plans</strong> lists every plan, overdue first, with what is due in the next 7 days.</p>
+<h3 id="refunds">Refunds</h3>
+<p>Open the sale (<strong>Point of sale</strong> &gt; <strong>Sales</strong>, then the sale) and use the refund panel: amount, method and reason. Returned products go back on the shelf. Every refund is written to the audit log.</p>
+<h3 id="daily-sales-and-takings">Daily sales and takings</h3>
+<p><strong>Sales</strong> lists one day's sales with totals taken and still owed. <strong>Export day</strong> or <strong>Export month</strong> downloads a spreadsheet (CSV) for the books.</p>
+<hr />
+<h2 id="4-inventory">4. Inventory</h2>
+<p><strong>Inventory</strong> shows stock per branch, with alerts at the top for items that are <strong>expired</strong>, <strong>expiring within 60 days</strong>, <strong>low</strong> or <strong>out of stock</strong>.</p>
+<ul>
+<li><strong>Receive</strong>: record a delivery with product, branch, quantity, lot number, expiry date, cost and supplier. Add a new supplier from the same form.</li>
+<li><strong>Adjust</strong>: record damage, expired stock, stock used in a treatment, a count correction, or a <strong>transfer</strong> to another branch.</li>
+<li>Open a product to see its lots in expiry order and every movement in and out.</li>
+<li>The system always uses the lot that expires first, when selling and when stock is used in treatments.</li>
+<li><strong>Count stock</strong>: a stocktake sheet for the whole branch. Type what is on the shelf (blank rows are left alone); anything that differs is corrected as one stocktake.</li>
+<li><strong>Count these</strong>: services rung up when the records held too little of a recipe product. Count the product (<strong>Count</strong> link) and press <strong>Mark as counted</strong>.</li>
+<li><strong>Records disagree</strong>: every night the system checks that the shelf count, the lots and the stock ledger agree. A product listed here needs counting; the flag clears on the next check after the count.</li>
+</ul>
+<p><strong>Offerings</strong> holds everything the clinic sells, in four tabs: <strong>Services</strong>, <strong>Products</strong>, <strong>Packages</strong> and <strong>Promotions</strong>. Search, filter, order by name, price, category, newest or best selling, and group by category in panels that open and close. Press the pencil to edit an item in the side panel; click a photo to see it large.</p>
+<ul>
+<li><strong>Package</strong>: services (as sessions) and products sold together at one price, with optional staff, an expiry for the sessions and payment terms (pay later within N days, installments up to N, minimum down payment).</li>
+<li><strong>Promotion</strong>: packages, services and products at an advertised discount (percent off, pesos off, or a set promo price), with an optional start date, end date and number of places. With no dates it runs until switched off.</li>
+</ul>
+<hr />
+<h2 id="5-branch-manager-and-owner">5. Branch manager and owner</h2>
+<h3 id="dashboard-figures">Dashboard figures</h3>
+<p>Below the agenda, the analytics panel shows revenue, gross profit, average sale, refunds, bookings by status, top treatments, payment mix and enquiry conversion over the last 7, 30, 90 or 180 days. Gross profit leaves out wages, rent and running costs, and treatments carry no cost of goods, so it reads higher than the real margin.</p>
+<h3 id="staff-hr">Staff (HR)</h3>
+<p><strong>Staff</strong> is the employee list: personal and job details, branch, pay and photo.</p>
+<ul>
+<li>Tick <strong>Practitioner</strong> and <strong>Show on the website</strong> to list a doctor or specialist on the website's Doctors and About pages, with their photo, title and focus.</li>
+<li><strong>Schedule</strong>: the week's shifts per person. Click a day to set a shift (use the 4 to 12 hour buttons for quick lengths), a rest day, or a night shift (an end time earlier than the start ends the next morning). <strong>Copy last week</strong> repeats the rota without touching days already planned.</li>
+<li><strong>Time record</strong>: everyone scheduled or clocked in that day, with their shift, time in and out, <strong>late</strong> (more than 5 minutes after the shift start), <strong>absent</strong> (shift started, no clock-in), hours and overtime. Hours are time worked: a <strong>1 hour unpaid lunch break</strong> comes off every day longer than 4 hours (Payroll settings &gt; Time and premiums &gt; Lunch break), so a 10:00 to 19:00 day is 8 hours. Overtime counts against the scheduled shift (also less the break), or 8 hours of work when there is none. A kiosk clock-in shows the photo taken.</li>
+<li><strong>Branch kiosk (DTR)</strong>: open <strong>/kiosk</strong> on the branch tablet once, pick the branch and bookmark the page. Staff clock in when they arrive and out when they leave, with their employee number and <strong>kiosk PIN</strong>; nobody punches for lunch, the break comes off on its own. Clocking in needs a photo from the tablet camera. Five wrong PINs lock that number out for 5 minutes. Set or reset a person's PIN on their Staff page (HR never sees the old one).</li>
+<li><strong>Time off (leave)</strong>: staff file their own leave from Approvals, or HR keys it in on Time off for them. Every request waits in both places at once; the owner approves or declines it on either screen, and a decline needs a reason. Nobody decides their own leave: the owner's own time off goes to another approver.</li>
+<li><strong>Resign</strong> someone when they leave (they disappear from the website and from payroll), or reinstate them.</li>
+</ul>
+<h3 id="payroll">Payroll</h3>
+<ol>
+<li><strong>Payroll settings</strong>: pay schedule and the SSS, PhilHealth and Pag-IBIG contribution rates.</li>
+<li>Add one-off <strong>adjustments</strong> (bonus, deduction, cash advance) for the period.</li>
+<li>Start a <strong>payroll run</strong> for a period. Check it, then <strong>Approve</strong>, then <strong>Pay</strong>.</li>
+<li>Each person's <strong>payslip</strong> can be opened and printed from the run.</li>
+</ol>
+<h3 id="accounting">Accounting</h3>
+<ul>
+<li><strong>Chart of accounts</strong>: the account list with balances.</li>
+<li><strong>Journal entries</strong>: post an entry (debits must equal credits). A posted entry is never edited: <strong>void</strong> it and post a correct one. Sales and payroll post their own entries.</li>
+<li><strong>Close a month</strong> once its books are final; nothing more can be posted into it.</li>
+<li><strong>Reports</strong>: trial balance, income statement and balance sheet. Pick <strong>Month</strong>, <strong>Quarter</strong> or <strong>Year</strong> (step back and forward with the arrows) and the income statement sits next to the period before it, with the change per line; <strong>Custom</strong> compares any dates with the same dates a year earlier. <strong>Export CSV</strong> downloads all three, comparison included, for your accountant.</li>
+</ul>
+<h3 id="branches">Branches</h3>
+<p><strong>Branches</strong> holds each clinic's address, phone, email, map link and <strong>opening hours</strong>. The hours you save here are the ones on the website (with the live "Open now" or "Closed now" badge) and the only times online booking offers. Untick "Show on the website and take bookings" to hide a branch.</p>
+<h3 id="clients">Clients</h3>
+<p><strong>Clients</strong> lists everyone who has bought, with search, filters (VIP, with a balance, portal on) and sorting. A client's page shows their photo, visits, treatments, prepaid sessions, purchases and payments, plans, points and details. Upload a photo with the camera button. On <strong>About</strong>, switch on the <strong>client portal</strong>: the client signs in at /my with their email or mobile and the first password shown once.</p>
+<h3 id="sales-report">Sales report</h3>
+<p><strong>Sales report</strong> shows a day, week, month or any range against the period before: sold, collected, receipts, average sale, discounts, refunds and what is still owed, a day-by-day chart, and the split by kind, item, branch, cashier and payment method. <strong>CSV</strong> downloads every receipt in the range.</p>
+<h3 id="blog">Blog</h3>
+<p><strong>Blog</strong> works like a simplified WordPress: <strong>All</strong>, <strong>Published</strong>, <strong>Scheduled</strong>, <strong>Drafts</strong> and <strong>Trash</strong>. <strong>New post</strong> opens the editor: title, text with a toolbar (bold, headings, lists, quotes, links, pictures) and a <strong>Preview</strong>, excerpt, category, tags, featured image and search-engine fields. <strong>Publish</strong> puts it live; a future date schedules it. Trash keeps a post until you restore it or delete it for good.</p>
+<h3 id="roles-and-permissions-super-admin">Roles and permissions (Super Admin)</h3>
+<p><strong>Roles &amp; permissions</strong> shows each role as a grid: one row per feature, ticks for View, Create, Edit and Delete, and special rights such as changing a published price, giving a discount, offering a payment plan or seeing full contact details. <strong>Read</strong>, <strong>Full</strong> and <strong>None</strong> set a whole row. Add a role (optionally starting from another) and assign it under <strong>Staff accounts</strong>.</p>
+<h3 id="staff-accounts">Staff accounts</h3>
+<p><strong>Staff accounts</strong> decides who can sign in and what they see.</p>
+<ul>
+<li><strong>Add an account</strong>: name, email, role and a first password. Give it to the person in person; they can change it and turn on two-factor.</li>
+<li>Roles: Organization Owner and Clinic Administrator (everything), Branch Manager, Receptionist, Cashier, Inventory Manager, HR Manager, Accountant, Marketing Manager, and the clinical roles (Doctor, Nurse, Aesthetician, Therapist), who see appointments. The form shows which screens each role opens.</li>
+<li>When someone leaves, <strong>switch off</strong> their account instead of deleting it: they are signed out at once, and their sales and notes keep their name.</li>
+</ul>
+<h3 id="website-traffic">Website traffic</h3>
+<p><strong>Website traffic</strong> counts visits to the public website by itself (no outside tracker, no cookies, no IP address kept): visitors, page views, the daily trend, top pages, where visitors came from (Google, Facebook, Instagram, TikTok, a campaign link or direct), campaigns, devices, the share who sent an enquiry, and a log of the latest 50 page views. Signed-in staff and search-engine robots are not counted. Tag ad and post links with <code>?utm_source=facebook&amp;utm_campaign=your-promo</code> to see each campaign separately.</p>
+<h3 id="website-pages">Website pages</h3>
+<p><strong>Website pages</strong> edits the privacy policy, terms of use and data privacy notice. Each section has a heading and text; leave a blank line between paragraphs. Saving publishes immediately and updates the "last reviewed" date. Have your lawyer approve the wording.</p>
+<h3 id="clinic-settings">Clinic settings</h3>
+<p>Social media links shown on the website, and whether the website chat is switched on and how it greets visitors.</p>
+<p><strong>Webhooks</strong> (owner only): an https address that receives new enquiries, online bookings, sales and stock alerts as they happen, for example a CRM or Zapier. Requests are signed with the key shown (header <code>X-Clinic-Signature</code>, HMAC-SHA256 of the body). They include client contact details, so only use a system the clinic controls. <strong>Send a test</strong> shows what came back.</p>
+<h3 id="audit-log">Audit log</h3>
+<p><strong>Audit log</strong> lists sign-ins, failed sign-in attempts, refunds, stock corrections, payroll, accounting, account and settings changes: who, what, when and from which address. Nothing in it can be edited or deleted.</p>
+<hr />
+<h2 id="6-what-the-website-does-on-its-own">6. What the website does on its own</h2>
+<ul>
+<li>Visitors can book without an account: treatment, branch, doctor or first available, date and a live free time. They get a confirmation page with a booking reference.</li>
+<li>Every booking and enquiry lands in <strong>Leads</strong> with its source and consent.</li>
+<li>Before and after photos are labelled as illustrations, and no page promises results.</li>
+</ul>
+<hr />
+<h2 id="7-when-something-needs-attention">7. When something needs attention</h2>
+<ul>
+<li><strong>A screen or action is missing:</strong> your role may not include it. Ask the owner or manager to check <strong>Roles &amp; permissions</strong>; do not use another person's account.</li>
+<li><strong>A client cannot book a time:</strong> check the branch's opening hours, practitioner schedule and appointment status. Ask a manager to review the branch or schedule if the time should be available.</li>
+<li><strong>A price or promotion looks wrong:</strong> pause before taking payment and ask a manager to check <strong>Offerings</strong>. Use a price override only if your role allows it and the manager has approved it.</li>
+<li><strong>A payment or balance needs correcting:</strong> open the sale's receipt and use <strong>Take a payment</strong> for money received. For money returned, use the refund panel and enter the reason. Do not edit records outside the system.</li>
+<li><strong>Stock does not match the shelf:</strong> count the product at the branch and record the count in <strong>Inventory</strong>. Use <strong>Mark as counted</strong> for a shortfall; the nightly reconciliation updates the discrepancy status.</li>
+<li><strong>You cannot sign in:</strong> use <strong>Forgot password</strong> or ask the owner to reset your access. Never share passwords, recovery codes or sign-in links.</li>
+</ul>
+<h3 id="protecting-client-information">Protecting client information</h3>
+<p>Use client details only for clinic work. Keep medical information out of lead notes, avoid exporting or sharing client lists, and lock or sign out of a shared device when you finish. If information is sent to the wrong person or a device is lost, tell the owner or manager promptly so they can follow the clinic's privacy process.</p>
+</main>
+</body>
+</html>

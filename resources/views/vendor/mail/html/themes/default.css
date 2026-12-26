@@ -1,0 +1,338 @@
+/*
+ * Aesthetic Clinic email theme, inlined into every email the platform sends.
+ * Brand tokens from resources/css/app.css: ocean #406480, royal ink #3d7599, aqua #6ab5b1,
+ * ice #e3edf4, pearl #f5f9fb, charcoal #22323f. Square corners throughout.
+ */
+
+/* Base */
+
+body,
+body *:not(html):not(style):not(br):not(tr):not(code) {
+    box-sizing: border-box;
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    position: relative;
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #f5f9fb;
+    color: #22323f;
+    height: 100%;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p,
+ul,
+ol,
+blockquote {
+    line-height: 1.6;
+    text-align: start;
+}
+
+a {
+    color: #3d7599;
+}
+
+a img {
+    border: none;
+}
+
+/* Typography */
+
+h1 {
+    color: #22323f;
+    font-family: 'Noto Serif Display', Georgia, 'Times New Roman', serif;
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.25;
+    margin-top: 0;
+    margin-bottom: 20px;
+    text-align: start;
+}
+
+h2 {
+    color: #22323f;
+    font-family: 'Noto Serif Display', Georgia, 'Times New Roman', serif;
+    font-size: 20px;
+    font-weight: 500;
+    margin-top: 0;
+    text-align: start;
+}
+
+h3 {
+    color: #22323f;
+    font-size: 15px;
+    font-weight: 600;
+    margin-top: 0;
+    text-align: start;
+}
+
+p {
+    color: #22323f;
+    font-size: 16px;
+    line-height: 1.6;
+    margin-top: 0;
+    margin-bottom: 16px;
+    text-align: start;
+}
+
+p.sub {
+    font-size: 12px;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* Layout */
+
+.wrapper {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #f5f9fb;
+    margin: 0;
+    padding: 32px 0;
+    width: 100%;
+}
+
+.inner-body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 600px;
+    background-color: #ffffff;
+    border: 1px solid #dde7ed;
+    margin: 0 auto;
+    padding: 0;
+    width: 600px;
+}
+
+/* Header: the logo lockup over one aqua rule */
+
+.header {
+    background-color: #ffffff;
+    border-bottom: 3px solid #6ab5b1;
+    padding: 28px 40px 22px;
+    text-align: left;
+}
+
+.header a {
+    display: inline-block;
+    text-decoration: none;
+}
+
+.logo {
+    border: 0;
+    display: block;
+    height: 54px;
+    max-height: 54px;
+    width: 259px;
+}
+
+.preheader {
+    color: #ffffff;
+    display: none !important;
+    font-size: 1px;
+    line-height: 1px;
+    max-height: 0;
+    max-width: 0;
+    mso-hide: all;
+    opacity: 0;
+    overflow: hidden;
+    visibility: hidden;
+}
+
+/* Body */
+
+.content-cell {
+    max-width: 100vw;
+    padding: 36px 40px 32px;
+}
+
+/* Visit and account details */
+
+.details {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #e3edf4;
+    margin: 4px 0 26px;
+    width: 100%;
+}
+
+.details-label {
+    border-bottom: 1px solid #f5f9fb;
+    color: #4f6170;
+    font-size: 13px;
+    padding: 12px 18px;
+    vertical-align: top;
+    width: 32%;
+}
+
+.details-value {
+    border-bottom: 1px solid #f5f9fb;
+    color: #22323f;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 12px 18px;
+    vertical-align: top;
+}
+
+/* Subcopy */
+
+.subcopy {
+    border-top: 1px solid #dde7ed;
+    margin-top: 24px;
+    padding-top: 20px;
+}
+
+.subcopy p {
+    color: #4f6170;
+    font-size: 13px;
+}
+
+.subcopy a {
+    word-break: break-all;
+}
+
+/* Footer */
+
+.footer {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 600px;
+    margin: 0 auto;
+    padding: 0;
+    text-align: left;
+    width: 600px;
+}
+
+.footer-cell {
+    padding: 22px 40px 8px;
+}
+
+.footer p {
+    color: #4f6170;
+    font-size: 12px;
+    line-height: 1.7;
+    margin-bottom: 8px;
+    text-align: left;
+}
+
+.footer a {
+    color: #4f6170;
+    text-decoration: underline;
+}
+
+/* Tables written in markdown */
+
+.table table {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 24px 0;
+    width: 100%;
+}
+
+.table th {
+    border-bottom: 1px solid #dde7ed;
+    color: #4f6170;
+    font-size: 13px;
+    margin: 0;
+    padding-bottom: 8px;
+    text-align: left;
+}
+
+.table td {
+    color: #22323f;
+    font-size: 15px;
+    line-height: 1.5;
+    margin: 0;
+    padding: 10px 0;
+}
+
+/* Buttons */
+
+.action {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 4px 0 26px;
+    padding: 0;
+    text-align: left;
+    width: 100%;
+    float: unset;
+}
+
+.button {
+    -webkit-text-size-adjust: none;
+    border-radius: 0;
+    color: #ffffff;
+    display: inline-block;
+    font-size: 15px;
+    font-weight: 600;
+    overflow: hidden;
+    text-decoration: none;
+}
+
+.button-blue,
+.button-primary {
+    background-color: #406480;
+    border-bottom: 13px solid #406480;
+    border-left: 26px solid #406480;
+    border-right: 26px solid #406480;
+    border-top: 13px solid #406480;
+}
+
+.button-green,
+.button-success {
+    background-color: #3d7599;
+    border-bottom: 13px solid #3d7599;
+    border-left: 26px solid #3d7599;
+    border-right: 26px solid #3d7599;
+    border-top: 13px solid #3d7599;
+}
+
+.button-red,
+.button-error {
+    background-color: #a8453b;
+    border-bottom: 13px solid #a8453b;
+    border-left: 26px solid #a8453b;
+    border-right: 26px solid #a8453b;
+    border-top: 13px solid #a8453b;
+}
+
+/* Panels */
+
+.panel {
+    border-left: #6ab5b1 solid 3px;
+    margin: 21px 0;
+}
+
+.panel-content {
+    background-color: #e3edf4;
+    color: #22323f;
+    padding: 16px;
+}
+
+.panel-content p {
+    color: #22323f;
+}
+
+.panel-item {
+    padding: 0;
+}
+
+.panel-item p:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+/* Utilities */
+
+.break-all {
+    word-break: break-all;
+}

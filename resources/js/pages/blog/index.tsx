@@ -1,6 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import PageHead from '@/components/site/page-head';
 import { useReveal } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { book } from '@/routes';
@@ -33,36 +34,27 @@ const pageLabel = (label: string): string =>
 
 export default function BlogIndex({ posts, filter, categories }: Props) {
     useReveal();
+    const { mediaUrl } = usePage().props;
     const [first, ...rest] = posts.data;
 
     return (
         <>
-            <Head title="Journal">
+            <Head title="Blog">
                 <meta
                     name="description"
                     content="Plain-language clinic notes on skin care, aftercare, treatments and what to expect at a consultation."
                 />
             </Head>
 
-            <section className="on-dark bg-plum px-4 pt-16 pb-14 text-white sm:px-8 lg:px-12 lg:pt-24">
-                <p className="text-xs tracking-[0.2em] text-gold uppercase">
-                    Journal
-                </p>
-                <h1 className="mt-4 max-w-4xl text-5xl leading-[1.05] sm:text-7xl">
-                    Notes from the{' '}
-                    <em className="text-gold">treatment room.</em>
-                </h1>
-                <p className="mt-6 max-w-2xl text-lg text-lilac">
-                    Guidance written by our practitioners: what a treatment
-                    involves, how to care for your skin afterwards, and when a
-                    result is worth judging. General information only, not a
-                    diagnosis.
-                </p>
-            </section>
+            <PageHead
+                title="Notes from the treatment room."
+                lede="Guidance written by our practitioners: what a treatment involves, how to care for your skin afterwards, and when a result is worth judging. General information only, not a diagnosis."
+                image={`${mediaUrl}/site/journal-4.jpg`}
+            />
 
             <nav
                 aria-label="Topics"
-                className="flex gap-2 overflow-x-auto border-b border-border px-4 py-4 sm:px-8 lg:px-12"
+                className="gutter flex gap-2 overflow-x-auto border-b border-border py-4"
             >
                 <Link
                     href={blogRoutes.index().url}
@@ -99,7 +91,7 @@ export default function BlogIndex({ posts, filter, categories }: Props) {
             </nav>
 
             {first && (
-                <section className="px-4 py-14 sm:px-8 lg:px-12">
+                <section className="gutter py-14">
                     <article
                         data-reveal
                         className="grid gap-8 border-b border-border pb-14 lg:grid-cols-2 lg:items-center"
@@ -119,13 +111,10 @@ export default function BlogIndex({ posts, filter, categories }: Props) {
                             </Link>
                         )}
                         <div>
-                            <p className="text-xs tracking-wide text-violet uppercase">
-                                {first.category}
-                            </p>
-                            <h2 className="mt-3 text-3xl sm:text-4xl">
+                            <h2 className="text-3xl sm:text-4xl">
                                 <Link
                                     href={blogRoutes.show(first.slug).url}
-                                    className="hover:text-violet"
+                                    className="hover:text-rose-ink"
                                 >
                                     {first.title}
                                 </Link>
@@ -143,7 +132,7 @@ export default function BlogIndex({ posts, filter, categories }: Props) {
                 </section>
             )}
 
-            <section className="px-4 pb-16 sm:px-8 lg:px-12">
+            <section className="gutter pb-16">
                 {rest.length ? (
                     <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
                         {rest.map((post, i) => (
@@ -166,13 +155,10 @@ export default function BlogIndex({ posts, filter, categories }: Props) {
                                         />
                                     </Link>
                                 )}
-                                <p className="mt-4 text-xs tracking-wide text-violet uppercase">
-                                    {post.category}
-                                </p>
-                                <h2 className="mt-2 text-2xl">
+                                <h2 className="mt-4 text-2xl">
                                     <Link
                                         href={blogRoutes.show(post.slug).url}
-                                        className="hover:text-violet"
+                                        className="hover:text-rose-ink"
                                     >
                                         {post.title}
                                     </Link>
@@ -195,7 +181,7 @@ export default function BlogIndex({ posts, filter, categories }: Props) {
             </section>
 
             {posts.links.length > 3 && (
-                <nav aria-label="Pages" className="px-4 pb-12 sm:px-8 lg:px-12">
+                <nav aria-label="Pages" className="gutter pb-12">
                     <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-sm">
                         <p className="text-muted-foreground">
                             {posts.from} to {posts.to} of {posts.total}
@@ -232,7 +218,7 @@ export default function BlogIndex({ posts, filter, categories }: Props) {
                 </nav>
             )}
 
-            <section className="bg-mist px-4 py-16 sm:px-8 lg:px-12">
+            <section className="gutter bg-mist py-16">
                 <div className="flex flex-wrap items-end justify-between gap-6">
                     <h2 className="max-w-xl text-3xl sm:text-4xl">
                         Reading is free. The consultation is where it starts.

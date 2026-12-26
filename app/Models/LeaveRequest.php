@@ -50,6 +50,13 @@ class LeaveRequest extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    /** How the request reads in Approvals. */
+    public function summary(): string
+    {
+        return sprintf('%s: %s, %s to %s (%s days)', $this->employee?->name, self::TYPES[$this->type] ?? $this->type,
+            $this->from_date->toDateString(), $this->to_date->toDateString(), (string) (float) $this->days);
+    }
+
     /** @param  Builder<LeaveRequest>  $query */
     public function scopeApproved(Builder $query): void
     {

@@ -2,7 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Approval;
 use App\Models\ClinicSetting;
+use App\Models\MembershipTier;
+use App\Support\BranchAccess;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -20,6 +23,12 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    /** The parts of config/clinic.php the browser may see: resources/js/types/clinic.ts. */
+    public const PUBLIC_CLINIC_KEYS = [
+        'name', 'short_name', 'tagline', 'descriptor', 'colors', 'contact', 'social',
+        'currency', 'currency_symbol', 'timezone', 'hours',
+    ];
 
     /**
      * Determines the current asset version.
@@ -40,15 +49,39 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        // The staff account only: on the client portal the default guard is
+        // the client's, and none of the office's props belong to a client.
+        $staff = $request->user('web');
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'clinic' => fn () => Arr::except(config('clinic'), ['organization', 'modules']),
+            // Named keys only, never "everything but": config/clinic.php also
+            // holds server-side settings (the seeded-account password, binary
+            // paths), and every page of the public site carries these props.
+            'clinic' => fn () => [
+                ...Arr::only(config('clinic'), self::PUBLIC_CLINIC_KEYS),
+                // Resolved here rather than in the config file, where it would be
+                // a bare path the browser would read from the domain root and
+                // miss the subdirectory this is installed under.
+                'logo' => asset(config('clinic.logo')),
+                'logo_fallback' => asset(config('clinic.logo_fallback')),
+                'logo_light' => asset(config('clinic.logo_light')),
+            ],
             // The clinic's own handles, which the office edits. The config
             // values are the fallback for an installation that has never
             // saved any, so a fresh one still shows whatever it was configured
             // with rather than nothing at all.
             'socials' => fn () => ClinicSetting::socials(),
+            // The branch selector: who may switch, and what is showing (null = all branches).
+            'branchContext' => fn () => $staff ? [
+                'canSwitch' => BranchAccess::canSeeAll($staff),
+                'current' => BranchAccess::current($request),
+                'home' => BranchAccess::home($staff),
+                'options' => BranchAccess::options($staff)->map->only(['id', 'name', 'city'])->values(),
+            ] : null,
+            // Membership is only shown once the clinic offers a real plan.
+            'hasMembership' => fn () => MembershipTier::where('is_active', true)->exists(),
             // A short fingerprint of the compiled assets, so "my screen does
             // not match the server" can be settled by reading it off the page
             // instead of guessing from a stale tab.
@@ -62,14 +95,18 @@ class HandleInertiaRequests extends Middleware
             'mediaUrl' => asset('media/photos'),
             'flash' => fn () => ['success' => $request->session()->get('success')],
             'auth' => [
-                'user' => $request->user(),
+                'user' => $staff,
                 // Super Admin passes every gate via Gate::before, so it gets every permission here too.
                 'permissions' => fn () => match (true) {
-                    $request->user() === null => [],
-                    $request->user()->hasRole('Super Admin') => Permission::pluck('name'),
-                    default => $request->user()->getAllPermissions()->pluck('name'),
+                    $staff === null => [],
+                    $staff->hasRole('Super Admin') => Permission::pluck('name'),
+                    default => $staff->getAllPermissions()->pluck('name'),
                 },
             ],
+            // The owner's count of requests waiting, for the badge on Approvals.
+            'approvalsWaiting' => fn () => $staff?->can('approvals.decide') ? Approval::pending()->count() : 0,
+            // Unread alerts, for the bell in the office header.
+            'notificationsUnread' => fn () => $staff?->unreadNotifications()->count() ?? 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

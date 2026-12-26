@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { formatDuration, formatPrice } from '@/lib/site';
+import { formatDuration, formatPrice, formatTreatmentPrice } from '@/lib/site';
 import { book } from '@/routes';
 import treatmentRoutes from '@/routes/treatments';
 import type { Specialist, Treatment } from '@/types/site';
@@ -20,10 +20,12 @@ export default function TreatmentShow({
 
     return (
         <>
-            <Head title={`${t.name}, from ${formatPrice(price)}`}>
+            <Head
+                title={`${t.name}, ${price > 0 ? `from ${formatPrice(price)}` : 'price on consultation'}`}
+            >
                 <meta
                     name="description"
-                    content={`${t.summary} ${formatDuration(t.duration_minutes)} session from ${formatPrice(price)}. Book online.`}
+                    content={`${t.summary} ${formatDuration(t.duration_minutes)} session, ${price > 0 ? `from ${formatPrice(price)}` : 'price on consultation'}. Book online.`}
                 />
                 <script type="application/ld+json">
                     {JSON.stringify({
@@ -32,11 +34,14 @@ export default function TreatmentShow({
                         name: t.name,
                         description: t.summary,
                         category: t.category?.name,
-                        offers: {
-                            '@type': 'Offer',
-                            price,
-                            priceCurrency: 'PHP',
-                        },
+                        offers:
+                            price > 0
+                                ? {
+                                      '@type': 'Offer',
+                                      price,
+                                      priceCurrency: 'PHP',
+                                  }
+                                : undefined,
                     })}
                 </script>
             </Head>
@@ -55,11 +60,11 @@ export default function TreatmentShow({
                 <div className="px-4 py-12 sm:px-8 lg:px-16 lg:py-20">
                     <Link
                         href={treatmentRoutes.index().url}
-                        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-violet"
+                        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-rose-ink"
                     >
                         <ArrowLeft className="size-4" /> All treatments
                     </Link>
-                    <p className="mt-8 text-sm text-violet">
+                    <p className="mt-8 text-sm text-rose-ink">
                         {t.category?.name}
                     </p>
                     <h1 className="mt-2 text-5xl leading-[1.05] sm:text-6xl">
@@ -74,8 +79,14 @@ export default function TreatmentShow({
                             <dt className="text-xs text-muted-foreground">
                                 From
                             </dt>
-                            <dd className="mt-1 font-display text-3xl">
-                                {formatPrice(price)}
+                            <dd
+                                className={
+                                    price > 0
+                                        ? 'mt-1 font-display text-3xl'
+                                        : 'mt-2 text-sm'
+                                }
+                            >
+                                {formatTreatmentPrice(price)}
                             </dd>
                             {t.promo_price && (
                                 <dd className="text-xs text-muted-foreground">
@@ -111,6 +122,36 @@ export default function TreatmentShow({
                     <p className="mt-10 max-w-xl leading-relaxed">
                         {t.description}
                     </p>
+
+                    {t.price_list && t.price_list.length > 0 && (
+                        <div className="mt-10 max-w-xl">
+                            <h2 className="font-sans text-sm font-semibold">
+                                Prices
+                            </h2>
+                            <ul className="numerals mt-3 divide-y divide-border border-y border-border">
+                                {t.price_list.map((row) => (
+                                    <li
+                                        key={row.label}
+                                        className="flex items-baseline justify-between gap-6 py-3 text-sm"
+                                    >
+                                        <span>{row.label}</span>
+                                        <span className="shrink-0 text-right">
+                                            {formatPrice(row.price)}
+                                            {row.unit && (
+                                                <span className="ml-1.5 text-xs text-muted-foreground">
+                                                    {row.unit}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="mt-3 text-xs text-muted-foreground">
+                                Prices are subject to change without prior
+                                notice.
+                            </p>
+                        </div>
+                    )}
 
                     <div className="mt-10 divide-y divide-border border-y border-border">
                         {[
@@ -164,8 +205,8 @@ export default function TreatmentShow({
             </section>
 
             {related.length > 0 && (
-                <section className="bg-mist px-4 py-16 sm:px-8 lg:px-12 lg:py-20">
-                    <h2 className="text-4xl">Often paired with</h2>
+                <section className="gutter bg-mist py-16 lg:py-20">
+                    <h2 className="text-3xl sm:text-4xl">Often paired with</h2>
                     <div className="mt-10 grid gap-8 sm:grid-cols-3">
                         {related.map((r) => (
                             <Link
@@ -184,11 +225,13 @@ export default function TreatmentShow({
                                     )}
                                 </div>
                                 <div className="numerals mt-4 flex items-baseline justify-between gap-4">
-                                    <h3 className="text-2xl group-hover:text-violet">
+                                    <h3 className="text-2xl group-hover:text-rose-ink">
                                         {r.name}
                                     </h3>
                                     <span className="font-display text-xl">
-                                        {formatPrice(r.promo_price ?? r.price)}
+                                        {formatTreatmentPrice(
+                                            r.promo_price ?? r.price,
+                                        )}
                                     </span>
                                 </div>
                             </Link>

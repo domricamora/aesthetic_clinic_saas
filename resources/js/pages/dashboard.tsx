@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { CalendarPlus, UserPlus } from 'lucide-react';
 import Agenda from '@/components/admin/agenda';
+import EmptyState from '@/components/admin/empty-state';
 import AnalyticsPanel, {
     type Analytics,
 } from '@/components/admin/analytics-panel';
@@ -92,7 +93,13 @@ export default function Dashboard({
                             })}
                         </p>
                         <h1 className="mt-1 font-display text-3xl md:text-4xl">
-                            {greeting()}, {auth.user.name.split(' ')[0]}
+                            {greeting()},{' '}
+                            {/* "Dr. Camille Rivera" is greeted as Camille, not "Dr." */}
+                            {
+                                auth.user.name
+                                    .replace(/^(Dr|Dra|Mr|Ms|Mrs)\.?\s+/i, '')
+                                    .split(' ')[0]
+                            }
                         </h1>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -126,7 +133,7 @@ export default function Dashboard({
                 </header>
 
                 {figures.length > 0 && (
-                    <dl className="grid grid-cols-2 border-y border-border lg:grid-cols-4">
+                    <dl className="stagger grid grid-cols-2 border-y border-border lg:grid-cols-4">
                         {figures.map((f, i) => (
                             <Link
                                 key={f.label}
@@ -171,10 +178,20 @@ export default function Dashboard({
                                     showNow
                                 />
                             ) : (
-                                <p className="border-y border-border py-10 text-muted-foreground">
-                                    No visits booked today. New website bookings
-                                    appear here the moment they are made.
-                                </p>
+                                <EmptyState
+                                    title="No visits booked today"
+                                    action={
+                                        can('appointments.create')
+                                            ? {
+                                                  label: 'New appointment',
+                                                  href: appointments.create(),
+                                              }
+                                            : undefined
+                                    }
+                                >
+                                    New website bookings appear here the moment
+                                    they are made.
+                                </EmptyState>
                             )}
                         </section>
                     )}
@@ -235,10 +252,13 @@ export default function Dashboard({
                                     ))}
                                 </ul>
                             ) : (
-                                <p className="border-y border-border py-10 text-muted-foreground">
-                                    No enquiries yet. Website forms and bookings
-                                    land here.
-                                </p>
+                                <EmptyState
+                                    kind="start"
+                                    title="No enquiries yet"
+                                >
+                                    Website forms, chats and bookings land here
+                                    as leads for the desk to follow up.
+                                </EmptyState>
                             )}
                         </section>
                     )}
@@ -266,7 +286,7 @@ export default function Dashboard({
                                 </Link>
                             )}
                         </header>
-                        <dl className="grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-3 lg:grid-cols-5">
+                        <dl className="stagger grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-3 lg:grid-cols-5">
                             {content.map((row) => (
                                 <div
                                     key={row.key}
@@ -285,10 +305,13 @@ export default function Dashboard({
                 )}
 
                 {!today && !recent && (
-                    <p className="text-muted-foreground">
-                        Your role does not include clinic screens yet. Ask an
-                        administrator for access.
-                    </p>
+                    <EmptyState
+                        kind="locked"
+                        title="Nothing to show for your role yet"
+                    >
+                        Your role does not include the clinic screens. Ask an
+                        administrator to give you access.
+                    </EmptyState>
                 )}
             </div>
         </>

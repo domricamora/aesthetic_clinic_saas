@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /**
@@ -56,6 +57,12 @@ class Sale extends Model
         return $this->belongsTo(Lead::class);
     }
 
+    /** @return BelongsTo<Client, $this> */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
+    }
+
     /** @return BelongsTo<Promotion, $this> */
     public function promotion(): BelongsTo
     {
@@ -66,6 +73,12 @@ class Sale extends Model
     public function items(): HasMany
     {
         return $this->hasMany(SaleItem::class);
+    }
+
+    /** @return HasOne<PaymentPlan, $this> a deferred or installment plan on the balance */
+    public function plan(): HasOne
+    {
+        return $this->hasOne(PaymentPlan::class);
     }
 
     /** @return HasMany<Payment, $this> */

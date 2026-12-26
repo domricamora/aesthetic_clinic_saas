@@ -14,7 +14,11 @@ class SaleItem extends Model
     {
         return ['quantity' => 'integer',
             'unit_price' => 'float',
+            'list_price' => 'float',
             'line_total' => 'float',
+            'cost' => 'float',
+            'stock_shortfall' => 'array',
+            'shortfall_counted_at' => 'datetime',
         ];
     }
 

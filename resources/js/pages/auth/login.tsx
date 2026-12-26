@@ -7,30 +7,19 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-import { login as passkeyLogin, loginOptions } from '@/routes/passkey';
-import PasskeyVerify from '@/components/passkey-verify';
 
 type Props = {
     status?: string;
+    error?: string;
     canResetPassword: boolean;
 };
 
-export default function Login({ status, canResetPassword }: Props) {
+export default function Login({ status, error, canResetPassword }: Props) {
     return (
         <>
             <Head title="Log in" />
-
-            {/* The passkey package defaults to /passkeys/... on the domain root,
-                which 404s while the app is served from /aesthetic/public. */}
-            <PasskeyVerify
-                routes={{
-                    options: loginOptions(),
-                    submit: passkeyLogin(),
-                }}
-            />
 
             <Form
                 {...store.form()}
@@ -100,12 +89,9 @@ export default function Login({ status, canResetPassword }: Props) {
                             </Button>
                         </div>
 
-                        <div className="text-center text-sm text-muted-foreground">
-                            Don't have an account?{' '}
-                            <TextLink href={register()} tabIndex={5}>
-                                Sign up
-                            </TextLink>
-                        </div>
+                        <p className="text-center text-sm text-muted-foreground">
+                            No account yet? Ask the clinic administrator.
+                        </p>
                     </>
                 )}
             </Form>
@@ -115,11 +101,19 @@ export default function Login({ status, canResetPassword }: Props) {
                     {status}
                 </div>
             )}
+            {error && (
+                <div
+                    className="mb-4 text-center text-sm font-medium text-destructive"
+                    role="alert"
+                >
+                    {error}
+                </div>
+            )}
         </>
     );
 }
 
 Login.layout = {
-    title: 'Log in to your account',
-    description: 'Enter your email and password below to log in',
+    title: 'Welcome back',
+    description: 'Sign in to the clinic desk.',
 };

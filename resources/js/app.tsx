@@ -1,36 +1,23 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { initializeTheme } from '@/hooks/use-appearance';
+import { initializeTheme, setThemeSurface } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import SiteLayout from '@/layouts/site-layout';
+import { isSitePage } from '@/lib/site';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-
-const sitePages = [
-    'home',
-    'book',
-    'book-confirmed',
-    'about',
-    'contact',
-    'membership',
-    'promotions',
-    'before-after',
-    'legal',
-];
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
-                return null;
-            case sitePages.includes(name) ||
-                name.startsWith('treatments/') ||
-                name.startsWith('blog/'):
+            case isSitePage(name):
                 return SiteLayout;
+            case name.startsWith('kiosk/'):
+                return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
@@ -49,9 +36,11 @@ void createInertiaApp({
         );
     },
     progress: {
-        color: '#F2C4A8',
+        // Sage, from the brand palette.
+        color: '#727a6b',
     },
 });
 
-// This will set light / dark mode on load...
+// Light or dark on load, then again on every visit between site and office.
 initializeTheme();
+router.on('navigate', (event) => setThemeSurface(event.detail.page.component));

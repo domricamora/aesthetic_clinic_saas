@@ -20,6 +20,8 @@ class JournalEntry extends Model
         'manual' => 'Manual',
         'pos_sale' => 'Counter sale',
         'pos_refund' => 'Counter refund',
+        'pos_payment' => 'Later payment on a sale',
+        'session_use' => 'Prepaid session used',
         'payroll' => 'Payroll',
         'expense' => 'Expense',
         'adjustment' => 'Adjustment',

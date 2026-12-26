@@ -16,14 +16,9 @@ beforeEach(function () {
     $this->seed(DatabaseSeeder::class);
 });
 
-function boss(): User
-{
-    return User::where('email', 'owner@patrice.test')->firstOrFail();
-}
-
 function desk(): User
 {
-    return User::where('email', 'reception@patrice.test')->firstOrFail();
+    return User::where('email', 'reception@aestheticclinic.test')->firstOrFail();
 }
 
 function shopItem(): Product
@@ -33,12 +28,12 @@ function shopItem(): Product
 
 function facials(): int
 {
-    return (int) TreatmentCategory::where('slug', 'facial')->value('id');
+    return (int) TreatmentCategory::where('slug', 'facials')->value('id');
 }
 
 function shop(): Branch
 {
-    return Branch::where('slug', 'makati')->firstOrFail();
+    return Branch::where('slug', 'cebu')->firstOrFail();
 }
 
 it('lists the catalogue and keeps it behind the permission', function () {
@@ -48,7 +43,7 @@ it('lists the catalogue and keeps it behind the permission', function () {
     $norole = User::create([
         'organization_id' => boss()->organization_id,
         'name' => 'No Role',
-        'email' => 'norole@patrice.test',
+        'email' => 'norole@aestheticclinic.test',
         'password' => 'password',
     ]);
     $norole->syncRoles([]);
@@ -275,11 +270,10 @@ it('adjusts a service price and the register follows, receipts do not', function
 
     expect($sale->total)->toBe(3500.0)
         ->and((float) $sale->items()->first()->unit_price)->not->toBe($was)
-        ->and($was)->toBe(2990.0);
+        ->and($was)->toBe(1500.0);
 });
 
-it('retires a service instead of deleting one that has been used', function () {
-    // Sell one first, so there is a receipt that has to keep naming it.
+it('deletes a service that has been used, and its receipts and bookings keep its name', function () {
     $sold = Treatment::where('slug', 'hydra-facial')->firstOrFail();
     app(RingUpSale::class)([
         'branch_id' => shop()->id,
@@ -287,35 +281,50 @@ it('retires a service instead of deleting one that has been used', function () {
         'method' => 'cash',
         'amount' => $sold->currentPrice(),
     ], desk());
-
-    expect($sold->saleItems()->count())->toBe(1);
-
-    $this->actingAs(boss())
-        ->delete("/admin/catalog/services/{$sold->id}")
-        ->assertRedirect()
-        ->assertSessionHas('error');
-
-    expect(Treatment::whereKey($sold->id)->exists())->toBeTrue();
-
-    // A booking pins the service too: the foreign key would refuse a delete.
-    $booked = Treatment::where('slug', 'chemical-peel')->firstOrFail();
-    Appointment::create([
+    $appointment = Appointment::create([
         'organization_id' => boss()->organization_id,
         'reference' => 'APT-TEST-1',
         'branch_id' => shop()->id,
-        'treatment_id' => $booked->id,
+        'treatment_id' => $sold->id,
         'specialist_id' => Specialist::value('id'),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
         'status' => 'confirmed',
     ]);
+    $line = $sold->saleItems()->sole();
 
-    expect($booked->appointments()->count())->toBe(1);
     $this->actingAs(boss())
-        ->delete("/admin/catalog/services/{$booked->id}")
-        ->assertSessionHas('error');
+        ->delete("/admin/catalog/services/{$sold->id}")
+        ->assertRedirect()
+        ->assertSessionHas('success');
 
-    expect(Treatment::whereKey($booked->id)->exists())->toBeTrue();
+    expect(Treatment::whereKey($sold->id)->exists())->toBeFalse()
+        ->and($line->fresh()->description)->toBe('Hydrafacial')
+        ->and($line->fresh()->treatment_id)->toBeNull()
+        ->and($appointment->fresh()->service_name)->toBe('Hydrafacial')
+        ->and($appointment->fresh()->treatment_id)->toBeNull();
+});
+
+it('deletes a product, and its receipts keep its name', function () {
+    $product = Product::where('slug', 'cleansing-balm-100ml')->firstOrFail();
+    app(RingUpSale::class)([
+        'branch_id' => shop()->id,
+        'items' => [['kind' => 'product', 'id' => $product->id, 'quantity' => 1]],
+        'method' => 'cash',
+        'amount' => (float) $product->price,
+    ], desk());
+    $line = $product->saleItems()->sole();
+
+    $this->actingAs(boss())
+        ->delete("/admin/catalog/{$product->id}")
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(Product::whereKey($product->id)->exists())->toBeFalse()
+        ->and($line->fresh()->description)->toBe($product->name)
+        ->and($line->fresh()->product_id)->toBeNull();
+
+    $this->actingAs(desk())->delete('/admin/catalog/'.Product::value('id'))->assertForbidden();
 });
 
 it('deletes a service that was never sold or booked', function () {
@@ -347,7 +356,7 @@ it('refuses a service with no price or no duration', function () {
 });
 
 it('lets the office put a photograph on a treatment', function () {
-    $treatment = Treatment::where('name', 'Hydra Facial')->firstOrFail();
+    $treatment = Treatment::where('slug', 'hydra-facial')->firstOrFail();
 
     $this->actingAs(boss())
         ->post("/admin/catalog/services/{$treatment->id}/photo", [
@@ -362,7 +371,7 @@ it('lets the office put a photograph on a treatment', function () {
 });
 
 it('takes the photograph off a treatment again', function () {
-    $treatment = Treatment::where('name', 'Hydra Facial')->firstOrFail();
+    $treatment = Treatment::where('slug', 'hydra-facial')->firstOrFail();
 
     $this->actingAs(boss())
         ->delete("/admin/catalog/services/{$treatment->id}/photo")
@@ -372,7 +381,7 @@ it('takes the photograph off a treatment again', function () {
 });
 
 it('refuses a treatment photo that is not an image', function () {
-    $treatment = Treatment::where('name', 'Hydra Facial')->firstOrFail();
+    $treatment = Treatment::where('slug', 'hydra-facial')->firstOrFail();
 
     $this->actingAs(boss())
         ->post("/admin/catalog/services/{$treatment->id}/photo", [
@@ -384,7 +393,7 @@ it('refuses a treatment photo that is not an image', function () {
 });
 
 it('keeps treatment photos behind the catalogue permission', function () {
-    $treatment = Treatment::where('name', 'Hydra Facial')->firstOrFail();
+    $treatment = Treatment::where('slug', 'hydra-facial')->firstOrFail();
 
     $this->actingAs(desk())
         ->post("/admin/catalog/services/{$treatment->id}/photo", [
