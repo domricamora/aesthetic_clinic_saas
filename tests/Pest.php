@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\Product;
 use App\Models\Treatment;
 use App\Models\User;
@@ -45,4 +46,16 @@ function facialPrice(): float
     $treatment = facial();
 
     return (float) ($treatment->promo_price ?: $treatment->price);
+}
+
+/** The branch that holds the opening stock (the first one seeded). */
+function shop(): Branch
+{
+    return Branch::where('slug', 'cebu')->firstOrFail();
+}
+
+/** The front-desk login that rings up sales. */
+function desk(): User
+{
+    return User::where('email', 'reception@aestheticclinic.test')->firstOrFail();
 }

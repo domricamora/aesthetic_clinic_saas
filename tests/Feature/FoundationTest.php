@@ -20,7 +20,7 @@ it('scopes tenant data to the signed-in user organization', function () {
 it('fills organization_id on new tenant rows', function () {
     $this->actingAs(User::where('email', 'owner@aestheticclinic.test')->first());
 
-    $branch = Branch::create(['name' => 'Alabang', 'slug' => 'alabang']);
+    $branch = Branch::create(['name' => 'Ortigas', 'slug' => 'ortigas']);
 
     expect($branch->organization_id)->toBe(Organization::where('slug', config('clinic.organization'))->value('id'));
 });

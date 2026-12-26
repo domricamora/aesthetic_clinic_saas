@@ -2,7 +2,6 @@
 
 use App\Actions\Pos\RingUpSale;
 use App\Models\Appointment;
-use App\Models\Branch;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Specialist;
@@ -16,11 +15,6 @@ beforeEach(function () {
     $this->seed(DatabaseSeeder::class);
 });
 
-function desk(): User
-{
-    return User::where('email', 'reception@aestheticclinic.test')->firstOrFail();
-}
-
 function shopItem(): Product
 {
     return Product::where('slug', 'cleansing-balm-100ml')->firstOrFail();
@@ -29,11 +23,6 @@ function shopItem(): Product
 function facials(): int
 {
     return (int) TreatmentCategory::where('slug', 'facials')->value('id');
-}
-
-function shop(): Branch
-{
-    return Branch::where('slug', 'cebu')->firstOrFail();
 }
 
 it('lists the catalogue and keeps it behind the permission', function () {
