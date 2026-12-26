@@ -63,6 +63,11 @@ class DatabaseSeeder extends Seeder
                 // except on a local machine, where the demo logins use "password".
                 // An existing account always keeps the password it has.
             ] + ($user->exists ? [] : ['password' => app()->environment('local') ? 'password' : Str::random(32)]))->save();
+
+            // A demo install lists these logins on the sign-in page, so their password is public.
+            if ($demo && in_array($email, array_column(config('clinic.demo_logins'), 'email'), true)) {
+                $user->forceFill(['password' => config('clinic.demo_password')])->save();
+            }
             $user->syncRoles($role);
         }
 

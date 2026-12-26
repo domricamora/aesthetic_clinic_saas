@@ -14,12 +14,80 @@ type Props = {
     status?: string;
     error?: string;
     canResetPassword: boolean;
+    demoLogins: { role: string; email: string; password: string }[];
 };
 
-export default function Login({ status, error, canResetPassword }: Props) {
+export default function Login({
+    status,
+    error,
+    canResetPassword,
+    demoLogins,
+}: Props) {
     return (
         <>
             <Head title="Log in" />
+
+            {demoLogins.length > 0 && (
+                <section
+                    aria-labelledby="demo-logins"
+                    className="mb-8 border border-border bg-muted/40 p-4"
+                >
+                    <h2 id="demo-logins" className="text-sm font-medium">
+                        Try the demo
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Sign in with a demo account. Every name and figure in it
+                        is fictional.
+                    </p>
+                    <ul className="mt-3 divide-y divide-border">
+                        {demoLogins.map((login) => (
+                            <li
+                                key={login.email}
+                                className="flex flex-wrap items-center justify-between gap-3 py-3"
+                            >
+                                <div className="min-w-0 text-sm">
+                                    <p className="font-medium">{login.role}</p>
+                                    <p className="break-all text-muted-foreground">
+                                        <span className="select-all">
+                                            {login.email}
+                                        </span>
+                                        {' · password '}
+                                        <span className="font-mono select-all">
+                                            {login.password}
+                                        </span>
+                                    </p>
+                                </div>
+                                <Form {...store.form()}>
+                                    {({ processing }) => (
+                                        <>
+                                            <input
+                                                type="hidden"
+                                                name="email"
+                                                value={login.email}
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name="password"
+                                                value={login.password}
+                                            />
+                                            <Button
+                                                type="submit"
+                                                variant="outline"
+                                                className="h-11 sm:h-9"
+                                                disabled={processing}
+                                            >
+                                                {processing && <Spinner />}
+                                                Sign in as{' '}
+                                                {login.role.toLowerCase()}
+                                            </Button>
+                                        </>
+                                    )}
+                                </Form>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             <Form
                 {...store.form()}

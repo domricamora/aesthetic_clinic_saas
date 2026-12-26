@@ -52,6 +52,9 @@ class FortifyServiceProvider extends ServiceProvider
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
             'error' => $request->session()->get('error'),
+            'demoLogins' => config('clinic.demo')
+                ? array_map(fn (array $login) => $login + ['password' => config('clinic.demo_password')], config('clinic.demo_logins'))
+                : [],
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [

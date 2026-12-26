@@ -71,3 +71,4 @@ yarn-error.log
 
 # Live demo login passwords: kept on this machine only.
 /live-logins.local.txt
+/.taste-skill/
