@@ -26,7 +26,7 @@ export default function ThemeToggle() {
         <DropdownMenu>
             <DropdownMenuTrigger
                 aria-label="Theme"
-                className="inline-flex size-9 items-center justify-center border border-border bg-background text-muted-foreground transition-colors duration-150 ease-out hover:border-violet hover:text-foreground"
+                className="press inline-flex size-9 items-center justify-center border border-border bg-background text-muted-foreground transition-colors duration-150 ease-out hover:border-violet hover:text-foreground"
             >
                 <Icon className="size-4" aria-hidden />
             </DropdownMenuTrigger>

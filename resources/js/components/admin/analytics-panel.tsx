@@ -15,6 +15,7 @@ import EmptyState from '@/components/admin/empty-state';
 import { AnalyticsSkeleton } from '@/components/admin/skeletons';
 import { sourceLabel } from '@/lib/admin';
 import { money } from '@/lib/pos';
+import { CountUp } from '@/components/admin/count-up';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 
@@ -177,7 +178,7 @@ function Kpi({
             <div>
                 <p className="text-sm text-muted-foreground">{label}</p>
                 <p className="mt-1.5 font-display text-[2rem] leading-none tracking-[-0.01em] tabular-nums">
-                    {value}
+                    <CountUp value={value} />
                 </p>
                 {sub && (
                     <p className="mt-2 text-xs text-muted-foreground">{sub}</p>

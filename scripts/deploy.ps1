@@ -256,7 +256,7 @@ if ($cached.Trim() -ne '1') {
 Write-Host '  caches cleared and rebuilt'
 
 Write-Host 'Verifying...'
-foreach ($path in @('/', '/about', '/journal', '/book')) {
+foreach ($path in @('/', '/about', '/treatments', '/blog', '/book', '/login')) {
     $code = & ssh @Ssh $Host_ "curl -s -o /dev/null -w '%{http_code}' $AppUrl$path"
     if ($code -ne '200') { throw "$path returned $code" }
     Write-Host "  $path -> $code"

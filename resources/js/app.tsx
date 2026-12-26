@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import SiteLayout from '@/layouts/site-layout';
+import { initLiquid } from '@/lib/liquid';
 import { isSitePage } from '@/lib/site';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -44,3 +45,4 @@ void createInertiaApp({
 // Light or dark on load, then again on every visit between site and office.
 initializeTheme();
 router.on('navigate', (event) => setThemeSurface(event.detail.page.component));
+initLiquid();

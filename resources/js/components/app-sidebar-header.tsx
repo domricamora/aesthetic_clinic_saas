@@ -23,7 +23,7 @@ export function AppSidebarHeader({
             <button
                 type="button"
                 onClick={openPalette}
-                className="ml-auto hidden h-9 items-center gap-2 border border-border bg-background px-3 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:border-violet hover:text-foreground sm:flex"
+                className="press ml-auto hidden h-9 items-center gap-2 border border-border bg-background px-3 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:border-violet hover:text-foreground sm:flex"
             >
                 <Search className="size-4" aria-hidden />
                 Search
@@ -41,7 +41,7 @@ export function AppSidebarHeader({
                         ? `Notifications, ${notificationsUnread} unread`
                         : 'Notifications'
                 }
-                className="relative ml-2 inline-flex size-9 items-center justify-center border border-border bg-background text-muted-foreground transition-colors duration-150 ease-out hover:border-violet hover:text-foreground"
+                className="press relative ml-2 inline-flex size-9 items-center justify-center border border-border bg-background text-muted-foreground transition-colors duration-150 ease-out hover:border-violet hover:text-foreground"
             >
                 <Bell className="size-4" aria-hidden />
                 {notificationsUnread > 0 && (

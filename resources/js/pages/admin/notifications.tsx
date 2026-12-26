@@ -40,7 +40,16 @@ export default function Notifications({ notifications }: Props) {
                                 router.post(
                                     notificationRoutes.read().url,
                                     {},
-                                    { preserveScroll: true },
+                                    {
+                                        preserveScroll: true,
+                                        // Read at once, bell included; undone if the save fails.
+                                        optimistic: () => ({
+                                            notifications: notifications.map(
+                                                (n) => ({ ...n, read: true }),
+                                            ),
+                                            notificationsUnread: 0,
+                                        }),
+                                    },
                                 )
                             }
                             className="press h-10 border border-border px-4 text-sm hover:bg-mist dark:hover:bg-white/5"

@@ -272,7 +272,16 @@ export default function LeadShow({
                                                 router.patch(
                                                     leads.update(lead.id).url,
                                                     { stage: key },
-                                                    { preserveScroll: true },
+                                                    {
+                                                        preserveScroll: true,
+                                                        // The pipeline moves at once; Inertia puts it back if the save fails.
+                                                        optimistic: () => ({
+                                                            lead: {
+                                                                ...lead,
+                                                                stage: key,
+                                                            },
+                                                        }),
+                                                    },
                                                 )
                                             }
                                             className={cn(

@@ -8,6 +8,7 @@ import AnalyticsPanel, {
 import type { AppointmentRow, Labels, LeadRow } from '@/lib/admin';
 import { ago, formatDate, sourceLabel, useCan } from '@/lib/admin';
 import { book, dashboard } from '@/routes';
+import { CountUp } from '@/components/admin/count-up';
 import appointments from '@/routes/admin/appointments';
 import leads from '@/routes/admin/leads';
 import setup from '@/routes/admin/setup';
@@ -144,7 +145,9 @@ export default function Dashboard({
                                     {f.label}
                                 </dt>
                                 <dd className="mt-1 font-display text-3xl tabular-nums">
-                                    {f.value}
+                                    {f.value !== null && (
+                                        <CountUp value={f.value} />
+                                    )}
                                 </dd>
                             </Link>
                         ))}
@@ -296,7 +299,7 @@ export default function Dashboard({
                                         {row.label}
                                     </dt>
                                     <dd className="mt-1 font-display text-2xl tabular-nums">
-                                        {row.count}
+                                        <CountUp value={row.count} />
                                     </dd>
                                 </div>
                             ))}
