@@ -29,7 +29,7 @@ function Badge({ value }: { value: NavItem['badge'] }) {
 
     return (
         <span
-            className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-gold-deep px-1 text-[10px] leading-none font-medium text-white tabular-nums group-data-[collapsible=icon]:hidden"
+            className="ml-auto flex h-4 min-w-4 items-center justify-center bg-gold-deep px-1 text-[10px] leading-none font-medium text-white tabular-nums group-data-[collapsible=icon]:hidden"
             title={`${value} waiting`}
         >
             {value === 'dot' ? '' : value > 9 ? '9+' : value}

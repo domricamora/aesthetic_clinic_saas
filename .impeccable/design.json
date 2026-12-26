@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T00:00:00Z",
+  "title": "Design System: Aesthetic Clinic",
+  "extensions": {
+    "colorMeta": {
+      "hunter": { "role": "primary", "displayName": "Hunter Green", "canonical": "#35422e", "darkRemap": "#d8ccbb", "tonalRamp": ["#11150f", "#1f271b", "#252f20", "#35422e", "#545b4e", "#727a6b", "#a9b29e", "#e3e7dc"] },
+      "hunter-deep": { "role": "primary", "displayName": "Deep Hunter", "canonical": "#252f20", "darkRemap": "#e9dfd0", "tonalRamp": ["#0d110c", "#11150f", "#1f271b", "#252f20", "#35422e", "#545b4e", "#727a6b", "#a9b29e"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#1f271b", "darkRemap": "#ece6dc", "tonalRamp": ["#0d110c", "#11150f", "#1f271b", "#252f20", "#35422e", "#545b4e", "#727a6b", "#a9b29e"] },
+      "sage": { "role": "neutral", "displayName": "Sage", "canonical": "#727a6b", "darkRemap": "#a9b29e", "tonalRamp": ["#252f20", "#35422e", "#545b4e", "#5c6355", "#727a6b", "#a9b29e", "#b7c2a8", "#e3e7dc"] },
+      "sage-ink": { "role": "neutral", "displayName": "Sage Ink", "canonical": "#545b4e", "darkRemap": "#b7c2a8", "tonalRamp": ["#252f20", "#35422e", "#545b4e", "#5c6355", "#727a6b", "#a9b29e", "#b7c2a8", "#e3e7dc"] },
+      "sand": { "role": "secondary", "displayName": "Warm Sand", "canonical": "#cdc0b0", "tonalRamp": ["#5e5345", "#8a7a66", "#a8977f", "#cdc0b0", "#d6cbbe", "#e6ddd2", "#ede3d9", "#f9f6f1"] },
+      "sand-deep": { "role": "secondary", "displayName": "Deep Sand", "canonical": "#a8977f", "tonalRamp": ["#5e5345", "#8a7a66", "#a8977f", "#cdc0b0", "#d6cbbe", "#e6ddd2", "#ede3d9", "#f9f6f1"] },
+      "linen": { "role": "neutral", "displayName": "Linen", "canonical": "#ede3d9", "tonalRamp": ["#5e5345", "#8a7a66", "#a8977f", "#cdc0b0", "#d6cbbe", "#e6ddd2", "#ede3d9", "#f9f6f1"] },
+      "eggshell": { "role": "neutral", "displayName": "Eggshell", "canonical": "#f9f6f1", "tonalRamp": ["#5e5345", "#8a7a66", "#a8977f", "#cdc0b0", "#e6ddd2", "#ede3d9", "#f3eee7", "#f9f6f1"] },
+      "white": { "role": "neutral", "displayName": "Card White", "canonical": "#ffffff" },
+      "office-muted": { "role": "neutral", "displayName": "Office Paper", "canonical": "#f3eee7", "darkRemap": "#1b2118" },
+      "office-muted-ink": { "role": "neutral", "displayName": "Office Muted Ink", "canonical": "#5c6355", "darkRemap": "#a7a99a" },
+      "office-border": { "role": "neutral", "displayName": "Office Hairline", "canonical": "#e6ddd2", "darkRemap": "#2a3226" },
+      "office-input": { "role": "neutral", "displayName": "Office Input Stroke", "canonical": "#d6cbbe", "darkRemap": "#384232" },
+      "office-sidebar-accent": { "role": "neutral", "displayName": "Sidebar Hover", "canonical": "#e8dfd3", "darkRemap": "#1d2419" },
+      "destructive": { "role": "status", "displayName": "Brick", "canonical": "#a3392b", "darkRemap": "#e07a68" },
+      "success": { "role": "status", "displayName": "Leaf", "canonical": "#3f6b3a", "darkRemap": "#9cc48f" },
+      "warning": { "role": "status", "displayName": "Amber", "canonical": "#9a6a1f", "darkRemap": "#e0b469" },
+      "office-dark-background": { "role": "neutral", "displayName": "Night Ground", "canonical": "#11150f" },
+      "office-dark-card": { "role": "neutral", "displayName": "Night Card", "canonical": "#181d15" },
+      "office-dark-sidebar": { "role": "neutral", "displayName": "Night Sidebar", "canonical": "#0d110c" },
+      "office-dark-foreground": { "role": "neutral", "displayName": "Night Ink", "canonical": "#ece6dc" },
+      "office-dark-primary": { "role": "primary", "displayName": "Night Sand", "canonical": "#d8ccbb" },
+      "office-dark-muted-ink": { "role": "neutral", "displayName": "Night Muted Ink", "canonical": "#a7a99a" },
+      "office-dark-border": { "role": "neutral", "displayName": "Night Hairline", "canonical": "#2a3226" },
+      "chart-1": { "role": "data", "displayName": "Series Leaf", "canonical": "#4a7a35", "darkRemap": "#6f9c56" },
+      "chart-2": { "role": "data", "displayName": "Series Blue", "canonical": "#3a6db0", "darkRemap": "#6590cc" },
+      "chart-3": { "role": "data", "displayName": "Series Orange", "canonical": "#c76a2e", "darkRemap": "#d47f49" },
+      "chart-4": { "role": "data", "displayName": "Series Plum", "canonical": "#9a4f86", "darkRemap": "#b26ea0" },
+      "chart-5": { "role": "data", "displayName": "Series Ochre", "canonical": "#a8892a", "darkRemap": "#b39338" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero headline on the menu card; inner pages use clamp(2.4rem, 4.6vw, 4.2rem) at 1.02 in the page head." },
+      "headline": { "displayName": "Headline", "purpose": "Section titles on a 1px hunter rule." },
+      "title": { "displayName": "Title", "purpose": "Menu lines, practitioner and branch names, FAQ questions." },
+      "body": { "displayName": "Body", "purpose": "Base reading size." },
+      "body-small": { "displayName": "Body Small", "purpose": "Ledes and answers in sage ink, 40 to 64ch." },
+      "label": { "displayName": "Menu Heading", "purpose": "Uppercase label naming the list or column directly beneath it." },
+      "nav": { "displayName": "Menu Link", "purpose": "Site navigation and inline text links." },
+      "button": { "displayName": "Button", "purpose": "All site buttons." },
+      "office-title": { "displayName": "Office Panel Title", "purpose": "Unsized h2/h3 inside [data-shell=admin]; the office uses no display face." }
+    },
+    "shadows": [
+      { "name": "card-stock", "value": "inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 2px 4px -2px rgb(13 17 11 / 0.25), 0 40px 80px -40px rgb(13 17 11 / 0.65)", "purpose": "Linen menu card and page-head card resting on a hunter field." },
+      { "name": "plate-edge", "value": "inset 0 0 0 1px rgb(249 246 241 / 0.12)", "purpose": "Pressed edge over photo and film plates." },
+      { "name": "sidebar-active", "value": "inset 2px 0 0 #cdc0b0", "purpose": "Current page in the office sidebar." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Default curve for every entrance, press and hover transform." },
+      { "name": "ease-in-out", "value": "cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "Image clip reveals on the site." },
+      { "name": "ease-drawer", "value": "cubic-bezier(0.32, 0.72, 0, 1)", "purpose": "Office side sheet opening (280 ms); closes in 200 ms." },
+      { "name": "press", "value": "transform 160ms ease-out; scale(0.97) on :active", "purpose": "Every button and pressable answers a press; removed for office buttons under reduced motion." },
+      { "name": "menu-land", "value": "260ms ease-out, rise from translateY(14px) with opacity", "purpose": "The menu card lands once." },
+      { "name": "leader-draw", "value": "240ms ease-out, scaleX from 0, delay 120ms + i * 50ms", "purpose": "Dotted price leaders draw in after the card." },
+      { "name": "menu-tick", "value": "180ms ease-out, scale from 0.6 with opacity", "purpose": "The check on an ordered menu line." },
+      { "name": "scroll-reveal", "value": "280ms ease-out, translateY(16px) + blur(4px) + opacity, stagger 60ms", "purpose": "Site blocks marked data-reveal; images unveil by clip-path over 300ms." },
+      { "name": "office-rise", "value": "200 to 220ms ease-out, translateY(6px) + opacity, stagger 40ms", "purpose": "Office page entry and figure rows." },
+      { "name": "nav-fold", "value": "open 200ms, close 160ms, ease-out, height + opacity", "purpose": "Office sidebar sections; instant under reduced motion." },
+      { "name": "chart-reveal", "value": "280ms ease-out clip-path wipe; bars 240ms scale from 0.04, stagger 14 to 35ms; ring 260ms from scale 0.96", "purpose": "Charts arrive once; nothing under reduced motion." },
+      { "name": "shimmer", "value": "1.6s ease-in-out infinite background-position", "purpose": "Skeleton sheen; still under reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "40rem" },
+      { "name": "md", "value": "48rem" },
+      { "name": "lg", "value": "64rem" },
+      { "name": "xl", "value": "80rem" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The solid hunter action: Book, Order, Send.",
+      "html": "<button class=\"ds-btn ds-btn-solid\">Book this time</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem 1.6rem; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; letter-spacing: 0.01em; line-height: 1.25rem; white-space: nowrap; border: 0; border-radius: 0; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out; } .ds-btn:active { transform: scale(0.97); } .ds-btn:focus-visible { outline: 2px solid #727a6b; outline-offset: 3px; } .ds-btn-solid { background: #35422e; color: #ffffff; } .ds-btn-solid:hover { background: #252f20; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action beside a solid button, such as the phone number.",
+      "html": "<button class=\"ds-btn-outline\">Call the clinic</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.8rem 1.6rem; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; letter-spacing: 0.01em; background: transparent; border: 1px solid #727a6b; border-radius: 0; color: #35422e; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out; } .ds-btn-outline:hover { background: #35422e; border-color: #35422e; color: #ffffff; } .ds-btn-outline:active { transform: scale(0.97); } .ds-btn-outline:focus-visible { outline: 2px solid #727a6b; outline-offset: 3px; }"
+    },
+    {
+      "name": "Button on Hunter",
+      "kind": "button",
+      "refersTo": "button-on-hunter",
+      "description": "The solid button inside a hunter field: sand with ink text.",
+      "html": "<div class=\"ds-field\"><button class=\"ds-btn-sand\">See all offers</button></div>",
+      "css": ".ds-field { background: #35422e; padding: 2rem; } .ds-btn-sand { display: inline-flex; padding: 0.8rem 1.6rem; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; background: #cdc0b0; color: #1f271b; border: 0; border-radius: 0; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out, color 160ms ease-out; } .ds-btn-sand:hover { background: #ffffff; color: #35422e; } .ds-btn-sand:active { transform: scale(0.97); } .ds-btn-sand:focus-visible { outline: 2px solid #cdc0b0; outline-offset: 3px; }"
+    },
+    {
+      "name": "Menu Card with Menu Lines",
+      "kind": "card",
+      "refersTo": "menu-card",
+      "description": "Linen card stock on a hunter table, with a menu heading and lines joined to prices by dotted leaders.",
+      "html": "<div class=\"ds-table\"><div class=\"ds-card\"><h2 class=\"ds-menu-heading\">Signature menu</h2><ul class=\"ds-lines\"><li class=\"ds-line\"><span class=\"ds-line-name\">Hydrating facial</span><span class=\"ds-leader\"></span><span class=\"ds-price\">PHP 3,500</span></li><li class=\"ds-line\"><span class=\"ds-line-name\">Laser toning</span><span class=\"ds-leader\"></span><span class=\"ds-price\">PHP 5,800</span></li></ul></div></div>",
+      "css": ".ds-table { background: #35422e; padding: 2rem; } .ds-card { background: #ede3d9; color: #1f271b; padding: 2.5rem; border-radius: 0; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 2px 4px -2px rgb(13 17 11 / 0.25), 0 40px 80px -40px rgb(13 17 11 / 0.65); } .ds-menu-heading { margin: 0; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; font-size: 0.72rem; font-weight: 600; line-height: 1.2; letter-spacing: 0.2em; text-transform: uppercase; color: #545b4e; } .ds-lines { list-style: none; margin: 0.75rem 0 0; padding: 0; border-block: 1px solid rgb(205 192 176 / 0.7); } .ds-line { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.75rem 0; } .ds-line + .ds-line { border-top: 1px solid rgb(205 192 176 / 0.7); } .ds-line-name { font-family: Gloock, 'Times New Roman', Georgia, serif; font-size: 1.25rem; line-height: 1.25; color: #35422e; } .ds-leader { flex: 1 1 auto; min-width: 1.25rem; border-bottom: 1px dotted #a8977f; transform: translateY(-0.28em); } .ds-price { flex-shrink: 0; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; color: #35422e; font-variant-numeric: tabular-nums lining-nums; }"
+    },
+    {
+      "name": "Time Chip",
+      "kind": "chip",
+      "refersTo": "time-chip",
+      "description": "One of the next open times on the booking line.",
+      "html": "<button class=\"ds-chip\"><span class=\"ds-chip-day\">Tomorrow</span><span class=\"ds-chip-time\">10:30 AM</span></button>",
+      "css": ".ds-chip { display: flex; flex-direction: column; justify-content: center; height: 3rem; padding: 0 0.875rem; text-align: left; background: rgb(249 246 241 / 0.7); border: 1px solid rgb(168 151 127 / 0.7); border-radius: 0; cursor: pointer; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out; } .ds-chip:hover { border-color: #35422e; background: #f9f6f1; } .ds-chip:active { transform: scale(0.97); } .ds-chip:focus-visible { outline: 2px solid #727a6b; outline-offset: 3px; } .ds-chip-day { font-size: 11px; line-height: 1; color: #545b4e; } .ds-chip-time { margin-top: 0.25rem; font-size: 14px; line-height: 1; font-weight: 500; color: #35422e; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Site Navigation Link",
+      "kind": "nav",
+      "refersTo": "menu-link",
+      "description": "Header link with an underline that draws from the left.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-menu-link is-active\" href=\"#\">Treatments</a><a class=\"ds-menu-link\" href=\"#\">Offers</a><a class=\"ds-menu-link\" href=\"#\">About</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 2rem; background: #f9f6f1; padding: 1.5rem 2rem; } .ds-menu-link { position: relative; padding-block: 0.4rem; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 500; letter-spacing: 0.03em; color: rgb(31 39 27 / 0.72); text-decoration: none; transition: color 150ms ease-out; } .ds-menu-link::after { content: ''; position: absolute; inset-inline: 0; bottom: 0.1rem; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-menu-link:hover, .ds-menu-link.is-active { color: #35422e; } .ds-menu-link:hover::after, .ds-menu-link.is-active::after { transform: scaleX(1); } .ds-menu-link:focus-visible { outline: 2px solid #727a6b; outline-offset: 3px; }"
+    },
+    {
+      "name": "Office Empty State",
+      "kind": "custom",
+      "refersTo": "office-empty-state",
+      "description": "What an office screen says instead of being blank: icon tile, title, guidance, one action.",
+      "html": "<div class=\"ds-empty\"><span class=\"ds-empty-icon\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/></svg></span><div><p class=\"ds-empty-title\">No appointments this week</p><p class=\"ds-empty-body\">Try another week, or book one from the calendar.</p></div><a class=\"ds-empty-action\" href=\"#\">New appointment</a></div>",
+      "css": ".ds-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; padding: 2.5rem 2rem; border: 1px dashed #e6ddd2; background: rgb(255 255 255 / 0.6); font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; color: #1f271b; } .ds-empty-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; background: #f3eee7; color: #5c6355; } .ds-empty-title { margin: 0; font-size: 1rem; font-weight: 500; } .ds-empty-body { margin: 0.25rem 0 0; max-width: 52ch; font-size: 0.875rem; line-height: 1.625; color: #5c6355; } .ds-empty-action { margin-top: 0.25rem; display: inline-flex; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 500; background: #35422e; color: #ffffff; text-decoration: none; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out; } .ds-empty-action:hover { background: #252f20; } .ds-empty-action:active { transform: scale(0.97); } .ds-empty-action:focus-visible { outline: 2px solid #545b4e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Skeleton",
+      "kind": "custom",
+      "refersTo": "office-skeleton",
+      "description": "Square placeholder with a slow sheen; still under reduced motion.",
+      "html": "<div class=\"ds-skel-wrap\"><div class=\"ds-skeleton\" style=\"width:60%;height:1rem\"></div><div class=\"ds-skeleton\" style=\"width:90%;height:3rem\"></div></div>",
+      "css": ".ds-skel-wrap { display: grid; gap: 0.75rem; padding: 1.5rem; background: #f9f6f1; } .ds-skeleton { background-color: #ece5db; background-image: linear-gradient(100deg, transparent 30%, #f7f3ec 50%, transparent 70%); background-size: 200% 100%; animation: ds-shimmer 1.6s ease-in-out infinite; } @keyframes ds-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } } @media (prefers-reduced-motion: reduce) { .ds-skeleton { animation: none; background-image: none; } }"
+    },
+    {
+      "name": "Office Sidebar Item",
+      "kind": "nav",
+      "refersTo": "office-sidebar",
+      "description": "Sidebar entry; the current page carries the sand inset marker.",
+      "html": "<ul class=\"ds-side\"><li><a class=\"ds-side-item is-active\" href=\"#\">Appointments</a></li><li><a class=\"ds-side-item\" href=\"#\">Leads<span class=\"ds-side-badge\">3</span></a></li></ul>",
+      "css": ".ds-side { list-style: none; margin: 0; padding: 0.5rem; width: 15rem; background: #f3eee7; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; } .ds-side-item { display: flex; align-items: center; height: 2rem; padding: 0 0.5rem; font-size: 0.875rem; color: #1f271b; text-decoration: none; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; } .ds-side-item:hover { background: #e8dfd3; } .ds-side-item.is-active { background: #e8dfd3; font-weight: 500; box-shadow: inset 2px 0 0 #cdc0b0; } .ds-side-item:focus-visible { outline: 2px solid #545b4e; outline-offset: 2px; } .ds-side-badge { margin-left: auto; display: flex; align-items: center; justify-content: center; height: 1rem; min-width: 1rem; padding: 0 0.25rem; border-radius: 9999px; background: #35422e; color: #ffffff; font-size: 10px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Spa Menu",
+    "overview": "The website reads as the treatment menu a five-star spa hands you. Linen and eggshell card stock lies on hunter green table fields that own whole sections. Courses (categories), signatures and prices are set like a fine-dining card: Gloock headings, Hanken Grotesk lines, dotted leaders running to tabular prices, and booking as the menu's last working line. Photographs and film are tipped in beside the card as plates, never framed in rounded boxes or floating cards.\n\nThe office (staff dashboard) is the same paper in working clothes. It keeps the palette and the square corners but drops the display face: every office heading is Hanken Grotesk, panels are flat card white on eggshell, and the brand appears as hunter primary actions, a sand active marker in the sidebar and sage focus rings. At night the office turns to hunter pushed near black with sand as the light; the public site never goes dark.\n\nDensity follows the surface. The site is generous (5 to 7rem between sections, 12-column grid, 54 to 64ch measures). The office is compact and scannable, with small type, tabular figures and motion that confirms rather than performs.",
+    "keyCharacteristics": [
+      "Two brand colours only: hunter (primary) and sand (accent), on linen and eggshell grounds.",
+      "Full-bleed bands with the `.gutter` inset; content never sits in a boxed page container.",
+      "Square corners everywhere; only avatars and status dots are round.",
+      "Gloock display at large sizes, Hanken Grotesk for everything read or tapped.",
+      "Dotted price leaders and tabular numerals as the signature device.",
+      "Motion under 300 ms on custom ease-out curves, with a reduced-motion path for every animation."
+    ],
+    "rules": [
+      { "name": "The Two-Voice Rule", "body": "Hunter speaks and sand underlines. No third brand hue enters the interface; chart colours stay inside charts.", "section": "colors" },
+      { "name": "The Sand-Carries-Ink Rule", "body": "Text on a sand fill is always ink or hunter, never white.", "section": "colors" },
+      { "name": "The Site-Stays-Light Rule", "body": "Dark mode exists for the office only: `html[data-surface=office]` with the `.dark` class, set before first paint from the appearance cookie. Marketing, sign-in and kiosk pages always render light.", "section": "colors" },
+      { "name": "The Tabular Price Rule", "body": "Every price, duration, time and figure uses tabular lining numerals so columns of prices align.", "section": "typography" },
+      { "name": "The Label-Heads-A-List Rule", "body": "The tracked uppercase label only names the list or column directly under it. It never floats above a headline as a teaser line.", "section": "typography" },
+      { "name": "The One-Card Rule", "body": "Only card stock on a hunter field earns a cast shadow. Everything else is separated by hairlines or band colour.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** run every band full width with the `.gutter` inset (1rem, 2rem, then max(3rem, (100% - 100rem) / 2)).",
+      "**Do** keep corners square; round only avatars and status dots.",
+      "**Do** set prices, durations, times and figures in tabular numerals with a dotted leader where a name meets a price.",
+      "**Do** keep motion under 300 ms on `cubic-bezier(0.23, 1, 0.32, 1)` (or the in-out `cubic-bezier(0.77, 0, 0.175, 1)` for image reveals), animate transform and opacity, and give every animation a reduced-motion path.",
+      "**Do** read brand values from `config/clinic.php` and colours from the `@theme` tokens in `resources/css/app.css`.",
+      "**Do** use real royalty-free photographs and film stored in `public/media`, credited in `public/media/photos/credits.json` and `public/media/video/CREDITS.md`.",
+      "**Do** put ink or hunter text on sand fills."
+    ],
+    "donts": [
+      "**Don't** box the page in a centred container or rounded card.",
+      "**Don't** use em-dashes in UI copy.",
+      "**Don't** make medical result claims (\"guaranteed\", \"permanent\", \"100% safe\"); label before/after images illustrative.",
+      "**Don't** introduce a third brand hue; chart colours stay inside charts.",
+      "**Don't** hard-code a hex or rgb value in a component; use a token.",
+      "**Don't** put a tracked uppercase teaser line above a headline.",
+      "**Don't** give the public site a dark mode."
+    ]
+  }
+}

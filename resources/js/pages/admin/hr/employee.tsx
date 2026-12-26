@@ -1023,8 +1023,8 @@ export default function HrEmployee(props: Props) {
                                                     row.kind
                                                 ] ?? row.kind}
                                                 {row.period
-                                                    ? ` — only in ${row.period}`
-                                                    : ' — every run'}
+                                                    ? `, only in ${row.period}`
+                                                    : ', every run'}
                                             </span>
                                         </span>
                                         <span className="tabular-nums">
