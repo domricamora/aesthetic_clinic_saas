@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-27T00:00:00Z",
+  "generatedAt": "2026-12-26T21:59:28Z",
   "title": "Design System: Aesthetic Clinic",
   "extensions": {
     "colorMeta": {
@@ -143,7 +143,7 @@
       "refersTo": "office-sidebar",
       "description": "Sidebar entry; the current page carries the sand inset marker.",
       "html": "<ul class=\"ds-side\"><li><a class=\"ds-side-item is-active\" href=\"#\">Appointments</a></li><li><a class=\"ds-side-item\" href=\"#\">Leads<span class=\"ds-side-badge\">3</span></a></li></ul>",
-      "css": ".ds-side { list-style: none; margin: 0; padding: 0.5rem; width: 15rem; background: #f3eee7; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; } .ds-side-item { display: flex; align-items: center; height: 2rem; padding: 0 0.5rem; font-size: 0.875rem; color: #1f271b; text-decoration: none; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; } .ds-side-item:hover { background: #e8dfd3; } .ds-side-item.is-active { background: #e8dfd3; font-weight: 500; box-shadow: inset 2px 0 0 #cdc0b0; } .ds-side-item:focus-visible { outline: 2px solid #545b4e; outline-offset: 2px; } .ds-side-badge { margin-left: auto; display: flex; align-items: center; justify-content: center; height: 1rem; min-width: 1rem; padding: 0 0.25rem; border-radius: 9999px; background: #35422e; color: #ffffff; font-size: 10px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }"
+      "css": ".ds-side { list-style: none; margin: 0; padding: 0.5rem; width: 15rem; background: #f3eee7; font-family: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif; } .ds-side-item { display: flex; align-items: center; height: 2rem; padding: 0 0.5rem; font-size: 0.875rem; color: #1f271b; text-decoration: none; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; } .ds-side-item:hover { background: #e8dfd3; } .ds-side-item.is-active { background: #e8dfd3; font-weight: 500; box-shadow: inset 2px 0 0 #cdc0b0; } .ds-side-item:focus-visible { outline: 2px solid #545b4e; outline-offset: 2px; } .ds-side-badge { margin-left: auto; display: flex; align-items: center; justify-content: center; height: 1rem; min-width: 1rem; padding: 0 0.25rem; border-radius: 0; background: #35422e; color: #ffffff; font-size: 10px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }"
     }
   ],
   "narrative": {
