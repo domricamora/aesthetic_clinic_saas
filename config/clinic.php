@@ -20,7 +20,7 @@ return [
         ['role' => 'Clinic owner', 'email' => 'owner@aestheticclinic.test'],
         ['role' => 'Front desk', 'email' => 'reception@aestheticclinic.test'],
     ],
-    'demo_password' => env('CLINIC_DEMO_PASSWORD'),
+    'demo_password' => env('CLINIC_DEMO_PASSWORD') ?: null,
 
     // Organization slug the public website belongs to.
     'organization' => env('CLINIC_ORGANIZATION', 'aesthetic-clinic'),
