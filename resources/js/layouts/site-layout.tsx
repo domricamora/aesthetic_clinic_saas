@@ -1,10 +1,9 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowUpRight, Menu, Phone, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Menu, Phone, X } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { ChatWidget } from '@/components/site/chat-widget';
 import { SOCIAL_LABELS, SocialIcon } from '@/components/site/social-icon';
-import Wordmark from '@/components/site/wordmark';
 import { cn } from '@/lib/utils';
 import {
     about,
@@ -33,6 +32,20 @@ const nav = [
     { label: 'Contact', href: contact().url },
 ];
 
+function ClinicMark() {
+    const { clinic } = usePage().props;
+    return (
+        <span className="inline-flex items-center gap-3 text-xl tracking-tight whitespace-nowrap">
+            <span
+                aria-hidden
+                className="grid size-11 place-items-center border border-current text-2xl"
+            >
+                {clinic.short_name.charAt(0)}
+            </span>
+            {clinic.short_name}
+        </span>
+    );
+}
 export default function SiteLayout({ children }: { children: ReactNode }) {
     const page = usePage<{
         flash?: { success?: string | null };
@@ -42,7 +55,26 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
     const [scrolled, setScrolled] = useState(false);
     const [barAway, setBarAway] = useState(false);
     const tel = `tel:${clinic.contact.phone.replace(/[^0-9+]/g, '')}`;
-    const current = typeof window === 'undefined' ? '' : window.location.href;
+    const navigation = (label: string, items: typeof nav) => (
+        <nav aria-label={label} className="hidden items-center gap-5 xl:flex">
+            {items.map((item) => {
+                const active = new URL(
+                    page.url,
+                    'http://x',
+                ).pathname.startsWith(new URL(item.href, 'http://x').pathname);
+
+                return (
+                    <Link
+                        key={item.label}
+                        href={item.href}
+                        className={cn('menu-link', active && 'is-active')}
+                    >
+                        {item.label}
+                    </Link>
+                );
+            })}
+        </nav>
+    );
 
     useEffect(() => {
         document.body.style.overflow = open ? 'hidden' : '';
@@ -91,45 +123,29 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
             </a>
 
             <header
+                data-liquid
+                data-small={scrolled && !open}
                 className={cn(
-                    'sticky top-0 z-40 border-b bg-eggshell/90 backdrop-blur-md transition-[border-color,background-color] duration-200 ease-out supports-[backdrop-filter]:bg-eggshell/80',
-                    scrolled || open ? 'border-sand/70' : 'border-transparent',
+                    'mast sticky top-0 z-40',
+                    // Home opens on a dark photograph: the bar stays clear over it until the page moves.
+                    page.component === 'home' && !scrolled && !open
+                        ? 'mast-clear on-dark'
+                        : scrolled && 'glass',
                 )}
             >
-                <div className="gutter flex h-[4.5rem] items-center justify-between gap-6">
+                <div className="gutter flex h-20 items-center justify-between gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+                    {navigation('Treatments and offers', nav.slice(0, 4))}
                     <Link
+                        onClick={() => setOpen(false)}
                         href={home().url}
                         className="min-w-0"
                         aria-label={`${clinic.name} home`}
                     >
-                        <Wordmark />
+                        <ClinicMark />
                     </Link>
 
-                    <nav
-                        aria-label="Main"
-                        className="hidden items-center gap-8 xl:flex"
-                    >
-                        {nav.map((item) => {
-                            const active = current.startsWith(
-                                new URL(item.href, 'http://x').pathname,
-                            );
-
-                            return (
-                                <Link
-                                    key={item.label}
-                                    href={item.href}
-                                    className={cn(
-                                        'menu-link',
-                                        active && current !== '' && 'is-active',
-                                    )}
-                                >
-                                    {item.label}
-                                </Link>
-                            );
-                        })}
-                    </nav>
-
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-end gap-5">
+                        {navigation('Clinic', nav.slice(4))}
                         <Link
                             href={portal.home().url}
                             className="menu-link hidden lg:inline-flex"
@@ -140,7 +156,8 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
                             href={book().url}
                             className="btn btn-solid hidden md:inline-flex"
                         >
-                            Book a consultation
+                            Book a visit{' '}
+                            <ArrowRight aria-hidden className="size-4" />
                         </Link>
                         <button
                             type="button"
@@ -164,7 +181,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
                 id="mobile-nav"
                 aria-label="Mobile"
                 className={cn(
-                    'on-dark fixed inset-x-0 top-[4.5rem] bottom-0 z-30 overflow-y-auto bg-hunter px-6 pt-6 pb-28 text-eggshell xl:hidden',
+                    'on-dark fixed inset-x-0 top-20 bottom-0 z-30 overflow-y-auto bg-hunter px-6 pt-6 pb-28 text-eggshell xl:hidden',
                     open ? 'block' : 'hidden',
                 )}
             >
@@ -199,7 +216,8 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
                         onClick={() => setOpen(false)}
                         className="btn btn-solid h-12"
                     >
-                        Book a consultation
+                        Book a visit{' '}
+                        <ArrowRight aria-hidden className="size-4" />
                     </Link>
                     <Link
                         href={portal.home().url}
@@ -228,10 +246,11 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
 
             {/* Phones keep booking one tap away. */}
             <div
-                inert={barAway}
+                data-liquid
+                inert={barAway || open}
                 className={cn(
-                    'fixed inset-x-0 bottom-0 z-30 border-t border-sand/70 bg-eggshell/95 p-3 backdrop-blur transition-transform duration-200 ease-out motion-reduce:transition-none sm:hidden',
-                    barAway && 'translate-y-full',
+                    'glass fixed inset-x-0 bottom-0 z-30 p-3 transition-transform duration-200 ease-out sm:hidden',
+                    (barAway || open) && 'translate-y-full',
                 )}
             >
                 <div className="flex gap-2">
@@ -246,7 +265,8 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
                         href={book().url}
                         className="btn btn-solid h-12 flex-1"
                     >
-                        Book a consultation
+                        Book a visit{' '}
+                        <ArrowRight aria-hidden className="size-4" />
                     </Link>
                 </div>
             </div>
@@ -296,11 +316,7 @@ function SiteFooter() {
         <footer className="on-dark bg-hunter pb-24 text-eggshell sm:pb-0">
             <div className="gutter grid gap-12 py-16 lg:grid-cols-12 lg:py-24">
                 <div className="lg:col-span-4">
-                    <Wordmark
-                        variant="light"
-                        markClassName="size-14"
-                        nameClassName="text-[1.7rem]"
-                    />
+                    <ClinicMark />
                     <dl className="mt-8 max-w-sm space-y-2 text-sm">
                         <div className="flex items-baseline gap-2">
                             <dt className="text-sand">Call</dt>
@@ -338,7 +354,7 @@ function SiteFooter() {
                                     aria-label={
                                         SOCIAL_LABELS[platform] ?? platform
                                     }
-                                    className="grid size-10 place-items-center border border-eggshell/20 transition-colors duration-150 ease-out hover:border-sand hover:bg-sand hover:text-hunter"
+                                    className="grid size-11 place-items-center border border-eggshell/20 transition-colors duration-150 ease-out hover:border-sand hover:bg-sand hover:text-hunter"
                                 >
                                     <SocialIcon
                                         platform={platform}
@@ -353,12 +369,12 @@ function SiteFooter() {
                 {columns.map(([title, items]) => (
                     <div key={title} className="lg:col-span-2">
                         <h3 className="menu-heading text-sand">{title}</h3>
-                        <ul className="mt-5 space-y-3 text-sm">
+                        <ul className="mt-5 text-sm">
                             {items.map(([label, href]) => (
                                 <li key={label}>
                                     <Link
                                         href={href}
-                                        className="text-eggshell/85 transition-colors duration-150 ease-out hover:text-eggshell"
+                                        className="menu-link text-eggshell hover:text-sand"
                                     >
                                         {label}
                                     </Link>
@@ -370,7 +386,7 @@ function SiteFooter() {
 
                 <div className="lg:col-span-4">
                     <h3 className="max-w-sm font-display text-2xl leading-snug">
-                        Offers and skin notes, about once a month.
+                        Monthly offers and skin notes
                     </h3>
                     <Newsletter />
                 </div>
@@ -431,7 +447,10 @@ function Newsletter() {
     return (
         <form onSubmit={submit} className="mt-6 max-w-md">
             <div className="flex border-b border-eggshell/30 focus-within:border-sand">
-                <label htmlFor="newsletter-email" className="sr-only">
+                <label
+                    htmlFor="newsletter-email"
+                    className="flex items-center pr-3"
+                >
                     Email
                 </label>
                 <input
@@ -449,7 +468,7 @@ function Newsletter() {
                     disabled={form.processing}
                     className="press h-12 shrink-0 px-1 text-sm font-medium text-sand transition-colors duration-150 ease-out hover:text-eggshell disabled:opacity-60"
                 >
-                    Subscribe
+                    Join list
                 </button>
             </div>
             {form.errors.email && (

@@ -193,12 +193,37 @@ export function useReveal(): void {
             return;
         }
 
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const frames = new Set<number>();
+        function count(element: Element) {
+            const total = Number(element.textContent);
+            if (reduced.matches || !Number.isInteger(total)) return;
+            const start = performance.now();
+            let frame = 0;
+            function tick(now: number) {
+                frames.delete(frame);
+                const progress = reduced.matches
+                    ? 1
+                    : Math.min(1, Math.max(0, (now - start) / 280));
+                element.textContent = String(
+                    Math.round(total * (1 - (1 - progress) ** 3)),
+                );
+                if (progress < 1) {
+                    frame = requestAnimationFrame(tick);
+                    frames.add(frame);
+                }
+            }
+            tick(start);
+        }
         root.classList.add('reveal-ready');
         const observer = new IntersectionObserver(
             (entries) =>
                 entries.forEach((entry) => {
                     if (entry.isIntersecting) {
                         entry.target.classList.add('is-in');
+                        entry.target
+                            .querySelectorAll('[data-count]')
+                            .forEach(count);
                         observer.unobserve(entry.target);
                     }
                 }),
@@ -208,7 +233,70 @@ export function useReveal(): void {
 
         return () => {
             observer.disconnect();
+            frames.forEach(cancelAnimationFrame);
             root.classList.remove('reveal-ready');
+        };
+    }, []);
+}
+
+/** Both stories follow normal document scroll. Only measure visible sections. */
+export function useSiteStories(): void {
+    useEffect(() => {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const stories =
+            document.querySelectorAll<HTMLElement>('.site [data-story]');
+        let frame = 0;
+
+        function render() {
+            frame = 0;
+            const height = window.innerHeight;
+            stories.forEach((story) => {
+                const box = story.getBoundingClientRect();
+                if (!reduced.matches && (box.bottom < 0 || box.top > height))
+                    return;
+                const steps = story.querySelectorAll('[data-step]');
+                if (steps.length) {
+                    const progress =
+                        -box.top / Math.max(1, box.height - height);
+                    const active = Math.max(
+                        0,
+                        Math.min(
+                            steps.length - 1,
+                            Math.floor(progress * steps.length),
+                        ),
+                    );
+                    steps.forEach((step, i) =>
+                        step.toggleAttribute('data-current', i === active),
+                    );
+                    story
+                        .querySelectorAll('[data-slide]')
+                        .forEach((slide, i) =>
+                            slide.toggleAttribute('data-current', i === active),
+                        );
+                }
+                const words = story.querySelectorAll('[data-word]');
+                const read = (height * 0.85 - box.top) / (height * 0.65);
+                words.forEach((word, i) =>
+                    word.toggleAttribute(
+                        'data-read',
+                        reduced.matches || i < read * words.length,
+                    ),
+                );
+            });
+        }
+        function schedule() {
+            if (!frame && !reduced.matches)
+                frame = requestAnimationFrame(render);
+        }
+        render();
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        reduced.addEventListener('change', render);
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            reduced.removeEventListener('change', render);
         };
     }, []);
 }

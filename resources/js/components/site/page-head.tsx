@@ -1,11 +1,7 @@
+import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-/**
- * The opening of every inner page: a linen title card laid on the hunter
- * table, with an optional photograph tipped in beside it. The hunter field
- * stops 4rem short of the card's foot, so the card overhangs onto the page.
- */
 export default function PageHead({
     title,
     lede,
@@ -16,43 +12,46 @@ export default function PageHead({
 }: {
     title: ReactNode;
     lede?: ReactNode;
-    /** Full URL of a photo for the plate beside the card (desktop only). */
+    /** Full URL of a photo for the background. */
     image?: string | null;
     imageAlt?: string;
     /** Actions or filters under the lede, on the card. */
     children?: ReactNode;
     className?: string;
 }) {
+    const { clinic } = usePage().props;
     return (
         <section
-            className={cn('relative', className)}
-            style={{
-                background:
-                    'linear-gradient(to bottom, var(--color-hunter) calc(100% - 4rem), transparent calc(100% - 4rem))',
-            }}
+            className={cn(
+                'gutter relative isolate overflow-hidden bg-linen py-16 sm:py-24',
+                className,
+            )}
         >
-            <div className="gutter grid gap-6 pt-6 sm:pt-12 lg:grid-cols-12 lg:pt-14">
-                <div
-                    className={cn(
-                        'linen-stock menu-land px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12',
-                        image ? 'lg:col-span-8' : 'lg:col-span-9',
-                    )}
-                >
-                    <h1 className="max-w-[20ch] font-display text-[clamp(2.4rem,4.6vw,4.2rem)] leading-[1.02] text-balance text-hunter">
-                        {title}
-                    </h1>
-                    {lede && (
-                        <div className="mt-5 max-w-[62ch] text-[15px] leading-relaxed text-sage-ink sm:text-base">
-                            {lede}
-                        </div>
-                    )}
-                    {children && <div className="mt-7">{children}</div>}
-                </div>
-                {image && (
-                    <div className="plate hidden lg:col-span-4 lg:block">
-                        <img src={image} alt={imageAlt} />
+            {image && (
+                <img
+                    className="film-enter absolute inset-0 -z-10 size-full object-cover object-[70%_center]"
+                    src={image}
+                    alt={imageAlt}
+                />
+            )}
+            <div
+                data-liquid={image ? true : undefined}
+                className={cn(
+                    'max-w-4xl',
+                    image &&
+                        'glass mt-32 p-6 sm:mt-12 sm:p-12 lg:mt-0 lg:w-2/3',
+                )}
+            >
+                <p className="eyebrow rise mb-3">{clinic.name}</p>
+                <h1 className="site-title rise max-w-[22ch] text-hunter">
+                    {title}
+                </h1>
+                {lede && (
+                    <div className="rise site-lead mt-5 max-w-[56ch] text-sage-ink [--i:1]">
+                        {lede}
                     </div>
                 )}
+                {children && <div className="mt-7">{children}</div>}
             </div>
         </section>
     );

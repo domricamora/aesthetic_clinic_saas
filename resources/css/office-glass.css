@@ -19,6 +19,8 @@
 }
 
 html[data-surface='office'] {
+    --glass-radius: 14px;
+    --control-radius: 10px;
     --glass: rgb(255 255 255 / 0.52);
     --glass-thick: rgb(251 249 245 / 0.88);
     --glass-thin: rgb(255 255 255 / 0.3);
@@ -113,7 +115,7 @@ html.dark[data-surface='office'] {
 }
 
 /*
- * Corners are tokens, square by default (owner rule). Raising --glass-radius and
+ * Corners are tokens, shared by panes and controls. Raising --glass-radius and
  * --control-radius rounds every pane and control at once.
  */
 @layer components {

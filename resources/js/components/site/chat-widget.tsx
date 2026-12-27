@@ -140,25 +140,19 @@ export function ChatWidget() {
                     type="button"
                     onClick={() => setOpen(true)}
                     aria-label="Chat with us"
-                    // A circle rather than a labelled pill: it floats over the
-                    // page rather than sitting in it, so it should read as a
-                    // control and not as another piece of site furniture. The
-                    // label moves to aria-label, which is where a screen reader
-                    // was getting it from anyway.
-                    className="press fixed right-5 bottom-5 z-50 flex size-14 items-center justify-center rounded-full bg-plum text-white shadow-lg ring-1 ring-plum-deep/10 hover:bg-plum-deep focus-visible:ring-2 focus-visible:ring-plum"
+                    data-liquid
+                    className="glass chat-launch press fixed right-5 z-20 grid size-14 place-items-center"
                 >
                     <MessageCircle className="size-6" aria-hidden />
                 </button>
             )}
 
             {open && (
-                // Rounded and lifted, against the square corners everywhere
-                // else. This is a panel sitting on top of the page rather than
-                // part of it, and it should look like it. overflow-hidden so
-                // the coloured header is clipped by the radius instead of
-                // meeting it at a corner.
-                <div className="fixed right-4 bottom-4 z-50 flex max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl">
-                    <div className="flex items-center justify-between bg-plum px-4 py-3 text-white">
+                <div
+                    data-liquid
+                    className="glass chat fixed right-4 bottom-4 z-50 flex max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden"
+                >
+                    <div className="flex items-center justify-between bg-hunter px-4 py-3 text-white">
                         <p className="text-sm font-medium">{greeting}</p>
                         <button
                             type="button"
@@ -201,8 +195,8 @@ export function ChatWidget() {
                                     <p
                                         className={
                                             staff
-                                                ? 'rounded-2xl rounded-br-sm bg-plum px-3 py-2 text-sm text-white'
-                                                : 'rounded-2xl rounded-bl-sm bg-mist px-3 py-2 text-sm dark:bg-white/10'
+                                                ? 'bg-hunter px-3 py-2 text-sm text-white'
+                                                : 'bg-linen px-3 py-2 text-sm dark:bg-white/10'
                                         }
                                     >
                                         {m.body}
@@ -224,29 +218,39 @@ export function ChatWidget() {
                                 Leave your name and number and we can reply.
                             </p>
                             <div className="grid grid-cols-2 gap-2">
-                                <input
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="Name"
-                                    aria-label="Your name"
-                                    className="border border-border bg-transparent px-2 py-1.5 text-sm"
-                                />
-                                <input
-                                    value={phone}
-                                    onChange={(e) => setPhone(e.target.value)}
-                                    placeholder="Mobile"
-                                    aria-label="Your mobile number"
-                                    className="border border-border bg-transparent px-2 py-1.5 text-sm"
-                                />
+                                <label className="grid">
+                                    Name
+                                    <input
+                                        value={name}
+                                        onChange={(e) =>
+                                            setName(e.target.value)
+                                        }
+                                        placeholder="Name"
+                                        aria-label="Your name"
+                                        className="border border-border bg-transparent px-2 py-1.5 text-sm"
+                                    />
+                                </label>
+                                <label className="grid">
+                                    Mobile
+                                    <input
+                                        value={phone}
+                                        onChange={(e) =>
+                                            setPhone(e.target.value)
+                                        }
+                                        placeholder="Mobile"
+                                        aria-label="Your mobile number"
+                                        className="border border-border bg-transparent px-2 py-1.5 text-sm"
+                                    />
+                                </label>
                             </div>
                         </div>
                     )}
 
                     <form
                         onSubmit={send}
-                        className="flex gap-2 border-t border-border p-3"
+                        className="flex flex-wrap gap-2 border-t border-border p-3"
                     >
-                        <label htmlFor="chat-body" className="sr-only">
+                        <label htmlFor="chat-body" className="w-full">
                             Message
                         </label>
                         <input
@@ -263,7 +267,7 @@ export function ChatWidget() {
                             type="submit"
                             disabled={sending || !body.trim()}
                             aria-label="Send"
-                            className="bg-plum px-3 text-white disabled:opacity-50"
+                            className="bg-hunter px-3 text-white disabled:opacity-50"
                         >
                             <Send className="size-4" aria-hidden />
                         </button>

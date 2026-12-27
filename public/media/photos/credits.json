@@ -199,14 +199,6 @@
         "alt": "Editorial portrait of a woman with glowing skin looking over her shoulder",
         "license": "Unsplash License"
     },
-    "site/hero-2": {
-        "file": "site/hero-2.jpg",
-        "photographer": "Azamat Zhanisov",
-        "profile": "https://unsplash.com/@bonteque",
-        "source": "https://unsplash.com/photos/a-person-with-a-straight-face-vOV-MY_D13A",
-        "alt": "Portrait of a woman with luminous skin against a deep grey-green backdrop",
-        "license": "Unsplash License"
-    },
     "site/clinic-interior": {
         "file": "site/clinic-interior.jpg",
         "photographer": "JIRAN FAMILY",
@@ -461,6 +453,78 @@
         "profile": "https://unsplash.com/@suzanne_ella",
         "source": "https://unsplash.com/photos/a-white-robe-hanging-on-a-wall-next-to-a-lamp--N8Mc8yGwKQ",
         "alt": "Two white robes hanging beside a warm lamp",
+        "license": "Unsplash License"
+    },
+    "site/warm-hero": {
+        "file": "site/warm-hero.jpg",
+        "photographer": "Somesh Dev",
+        "profile": "https://unsplash.com/@polter987",
+        "source": "https://unsplash.com/photos/a-woman-with-earrings-on-her-head-looking-off-into-the-distance-gCGsmbGuqZY",
+        "alt": "Woman with eyes closed, her face lit by warm sunlight against a dark background",
+        "license": "Unsplash License"
+    },
+    "site/warm-facial": {
+        "file": "site/warm-facial.jpg",
+        "photographer": "Dominique Rivas",
+        "profile": "https://unsplash.com/@dominiquerivu",
+        "source": "https://unsplash.com/photos/a-woman-getting-a-facial-massage-on-her-face-rWwuf8yKw4Y",
+        "alt": "Close-up of a client's face during a facial massage in warm light",
+        "license": "Unsplash License"
+    },
+    "site/warm-lips": {
+        "file": "site/warm-lips.jpg",
+        "photographer": "Alexander Mass",
+        "profile": "https://unsplash.com/@alexandermassph",
+        "source": "https://unsplash.com/photos/close-up-of-a-persons-lips-and-nose-LFyauPPFpjQ",
+        "alt": "Soft close-up of lips and chin in warm light",
+        "license": "Unsplash License"
+    },
+    "site/warm-laser": {
+        "file": "site/warm-laser.jpg",
+        "photographer": "Farhad Ibrahimzade",
+        "profile": "https://unsplash.com/@ferhadd",
+        "source": "https://unsplash.com/photos/a-woman-getting-her-nails-done-at-a-nail-salon-quaIM4h-u5E",
+        "alt": "Practitioner holding a laser handpiece over a client's forearm",
+        "license": "Unsplash License"
+    },
+    "site/warm-body": {
+        "file": "site/warm-body.jpg",
+        "photographer": "Jakub Klucký",
+        "profile": "https://unsplash.com/@jakubklucky",
+        "source": "https://unsplash.com/photos/massage-therapist-giving-a-back-massage-7yeqemd-p90",
+        "alt": "Hands massaging a client's back beside a bright window",
+        "license": "Unsplash License"
+    },
+    "site/warm-serum": {
+        "file": "site/warm-serum.jpg",
+        "photographer": "Content Pixie",
+        "profile": "https://unsplash.com/@contentpixie",
+        "source": "https://unsplash.com/photos/a-woman-holding-a-bottle-of-medicine-and-a-magnifying-glass-0_I5KGJCu3Y",
+        "alt": "Woman holding a dropper of amber serum above a small unlabelled bottle",
+        "license": "Unsplash License"
+    },
+    "site/warm-consult": {
+        "file": "site/warm-consult.jpg",
+        "photographer": "Maria Fernanda Pissioli",
+        "profile": "https://unsplash.com/@mxpissioli",
+        "source": "https://unsplash.com/photos/two-women-sitting-at-a-table-with-a-book-ixijtx21E7c",
+        "alt": "Two women going through a book together at a white desk",
+        "license": "Unsplash License"
+    },
+    "site/warm-room": {
+        "file": "site/warm-room.jpg",
+        "photographer": "FrontRowSociety_net Andreas Conrad",
+        "profile": "https://unsplash.com/@frontrowsociety_net",
+        "source": "https://unsplash.com/photos/massage-table-in-rustic-wooden-room-S0I8W46pd7k",
+        "alt": "Wood-panelled treatment room with a massage bed, amber wall light and mountain view",
+        "license": "Unsplash License"
+    },
+    "site/warm-glow": {
+        "file": "site/warm-glow.jpg",
+        "photographer": "Chandra Oh",
+        "profile": "https://unsplash.com/@ceveoh",
+        "source": "https://unsplash.com/photos/womans-face-s87qkUHppcU",
+        "alt": "Close-up of a woman's face with dewy freckled skin and closed eyes",
         "license": "Unsplash License"
     }
 }

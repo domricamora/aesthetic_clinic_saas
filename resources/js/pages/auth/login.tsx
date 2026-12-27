@@ -30,7 +30,7 @@ export default function Login({
             {demoLogins.length > 0 && (
                 <section
                     aria-labelledby="demo-logins"
-                    className="mb-8 border border-border bg-muted/40 p-4"
+                    className="mb-8 rounded-2xl border border-border bg-muted/40 p-4"
                 >
                     <h2 id="demo-logins" className="text-sm font-medium">
                         Try the demo
@@ -72,8 +72,7 @@ export default function Login({
                                             />
                                             <Button
                                                 type="submit"
-                                                variant="outline"
-                                                className="h-11 sm:h-9"
+                                                className="demo-action h-11"
                                                 disabled={processing}
                                             >
                                                 {processing && <Spinner />}

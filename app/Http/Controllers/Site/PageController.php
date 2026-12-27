@@ -25,18 +25,21 @@ class PageController extends Controller
 {
     public function home(): Response
     {
-        // Only what the page still renders. The specialist and FAQ queries
-        // were dropped along with those sections; both remain on the pages
-        // that do show them, so the data is not gone, only not fetched here.
+        // The catalogue also shows upcoming promotions. Only feature one clients can book today.
+        $offer = Promotion::showable()->orderBy('sort')->orderBy('id')
+            ->lazy()->first(fn (Promotion $promotion) => $promotion->state() === 'running');
+
         return Inertia::render('home', [
             'categories' => TreatmentCategory::orderBy('sort')->withCount(['treatments'])->get(['id', 'name', 'slug', 'description', 'image']),
             'featured' => $this->publicTreatments($this->activeTreatments()->where('is_featured', true)->get()),
             'bookable' => $this->publicTreatments($this->activeTreatments()->get()),
             'branches' => $this->branches(),
-            'testimonials' => Testimonial::where('is_published', true)->latest('id')->get(['id', 'author_name', 'author_meta', 'quote', 'rating']),
             'specialists' => $this->specialists(),
+            // Not rendered by the page: the SEO composer writes them into the FAQPage schema.
             'faqs' => Faq::orderBy('sort')->get(['id', 'question', 'answer']),
-            'offers' => Promotion::showable()->orderBy('sort')->limit(2)->get(['id', 'title', 'slug', 'summary', 'badge']),
+            'offers' => $offer ? [self::promotion($offer->load([
+                'category', 'items.package.category', 'items.treatment.category', 'items.product',
+            ]))] : [],
         ]);
     }
 

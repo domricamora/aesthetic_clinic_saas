@@ -1,5 +1,5 @@
 /**
- * Liquid light for the office glass (resources/css/office-glass.css).
+ * Liquid light for office and opt-in marketing glass.
  *
  * One pair of document listeners for the whole office: the pointer's position
  * inside a button, tab, menu item or card goes into --lx / --ly, so a pool of
@@ -29,7 +29,9 @@ function targetOf(event: Event): HTMLElement | null {
     const from = event.target;
 
     return from instanceof Element
-        ? (from.closest(TARGETS) as HTMLElement | null)
+        ? (from.closest(
+              inOffice() ? TARGETS : '.site [data-liquid]',
+          ) as HTMLElement | null)
         : null;
 }
 
@@ -38,13 +40,17 @@ export function initLiquid(): void {
         return;
     }
 
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     let last: PointerEvent | null = null;
 
     document.addEventListener(
         'pointermove',
         (event) => {
-            if (event.pointerType !== 'mouse' || !inOffice()) {
+            if (
+                event.pointerType !== 'mouse' ||
+                (!inOffice() && reduced.matches)
+            ) {
                 return;
             }
 
